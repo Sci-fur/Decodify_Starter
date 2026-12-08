@@ -26,7 +26,9 @@ registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
 
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
 
-registerEntity('enemy.wisp', (scene, spec) => new Wisp(scene, spec.x, spec.y));
+registerEntity('enemy.wisp', (scene, spec) =>
+  new Wisp(scene, spec.x, spec.y, Number(spec.range ?? 8)),
+);
 
 registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y));
 
