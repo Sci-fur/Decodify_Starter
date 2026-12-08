@@ -101,19 +101,19 @@ export class PauseScene extends Phaser.Scene {
       .rectangle(GAME.WIDTH / 2, 432, 280, 1, 0xd8b36a, 0.4)
       .setDepth(DEPTH.overlay);
 
-    // Audio toggles — circular icon buttons in one row under Home,
-    // with a LOW/MEDIUM/HIGH volume cycler pill under each icon.
-    const rowY = 452;
-    this.addAudioIcon(GAME.WIDTH / 2 - 64, rowY, 'music', 'Music', () => settings.music, () => {
+    // Audio controls — one compact row: [music icon] [vol pill]
+    // [sound icon] [vol pill], centred as a group under the divider.
+    const rowY = 468;
+    this.addAudioIcon(316, rowY, 'music', 'Music', () => settings.music, () => {
       settings.toggleMusic();
       applyAudioSettings();
     });
-    this.addAudioIcon(GAME.WIDTH / 2 + 64, rowY, 'sfx', 'Sound', () => settings.sfx, () => {
+    this.addVolumeCycler(411, rowY, 'music');
+    this.addAudioIcon(520, rowY, 'sfx', 'Sound', () => settings.sfx, () => {
       settings.toggleSfx();
       applyAudioSettings();
     });
-    this.addVolumeCycler(GAME.WIDTH / 2 - 64, rowY + 58, 'music');
-    this.addVolumeCycler(GAME.WIDTH / 2 + 64, rowY + 58, 'sfx');
+    this.addVolumeCycler(615, rowY, 'sfx');
 
     this.add
       .text(GAME.WIDTH / 2, GAME.HEIGHT - 18, 'ESC / P  resume      R  restart      Q  quit', {
