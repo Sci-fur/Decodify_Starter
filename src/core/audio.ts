@@ -13,7 +13,7 @@ import { settings } from '@/systems/Settings';
  */
 
 const MUSIC_KEY = 'music';
-const MUSIC_VOLUME = 0.32;
+const MUSIC_VOLUME = 0.16;
 
 let music: (Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound) | null = null;
 let unlockBound = false;
