@@ -43,6 +43,22 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
+    // Generated in scripts/generate-audio.ts (`npm run audio`). All optional:
+    // playback is guarded by cache.audio.exists, so a missing file is silent.
+    const audio: Array<[string, string]> = [
+      ['jump', 'audio/jump.wav'],
+      ['coin', 'audio/coin.wav'],
+      ['stomp', 'audio/stomp.wav'],
+      ['spring', 'audio/spring.wav'],
+      ['hurt', 'audio/hurt.wav'],
+      ['death', 'audio/death.wav'],
+      ['win', 'audio/win.wav'],
+      ['click', 'audio/click.wav'],
+      ['talk', 'audio/talk.wav'],
+      ['music', 'audio/music.wav'],
+    ];
+    for (const [key, url] of audio) this.load.audio(key, url);
+
     // Ready-made examples live in public/assets/demo-*.png. Uncomment to try
     // them before drawing your own (see docs/CHARACTERS.md).
     // this.load.spritesheet('demo-hero', 'assets/demo-hero.png', {
@@ -140,12 +156,13 @@ export class TitleScene extends Phaser.Scene {
     this.buildJourneyCard();
 
     // --- sun-gear settings button (top-right) -----------------------------
-    // Graphics has no usable hit area — an invisible Zone carries the input.
-    this.drawSunGear(884, 44);
-    const gearZone = this.add.zone(884, 44, 52, 52).setInteractive({ useHandCursor: true });
-    gearZone.on('pointerover', () => gearZone.setScale(1.12));
-    gearZone.on('pointerout', () => gearZone.setScale(1));
-    gearZone.on('pointerdown', () => {
+    const gear = this.add.container(884, 44);
+    gear.add(this.drawSunGear());
+    gear.setSize(44, 44);
+    gear.setInteractive({ useHandCursor: true });
+    gear.on('pointerover', () => gear.setScale(1.12));
+    gear.on('pointerout', () => gear.setScale(1));
+    gear.on('pointerdown', () => {
       new SettingsOverlay(this, () => undefined);
     });
 
@@ -313,26 +330,25 @@ export class TitleScene extends Phaser.Scene {
     this.add.existing(card);
   }
 
-  /** Sun disc with triangular gear teeth — the settings button. */
-  private drawSunGear(x: number, y: number): Phaser.GameObjects.Graphics {
+  /** Sun disc with triangular gear teeth, drawn centred on (0, 0). */
+  private drawSunGear(): Phaser.GameObjects.Graphics {
     const g = this.add.graphics();
     g.fillStyle(0xffd166, 1);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       g.save();
-      g.translateCanvas(x, y);
       g.rotateCanvas(a);
       g.fillTriangle(10, -4, 18, 0, 10, 4);
       g.restore();
     }
     g.fillStyle(0xffe9a8, 1);
-    g.fillCircle(x, y, 13);
+    g.fillCircle(0, 0, 13);
     g.lineStyle(2, 0x8a6a35, 1);
-    g.strokeCircle(x, y, 13);
+    g.strokeCircle(0, 0, 13);
     g.lineStyle(2, 0xb8860b, 1);
-    g.strokeCircle(x, y, 6);
+    g.strokeCircle(0, 0, 6);
     g.fillStyle(0xb8860b, 1);
-    g.fillCircle(x, y, 2.5);
+    g.fillCircle(0, 0, 2.5);
     return g;
   }
 
