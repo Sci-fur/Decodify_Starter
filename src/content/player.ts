@@ -79,6 +79,18 @@ class Skirmisher extends Player {
     this.dashUntil = time + DASH_MS;
     this.dashCooldownUntil = time + DASH_MS + DASH_COOLDOWN_MS;
     this.body.setVelocityY(0);
+
+    // Stretch along the dash direction, then snap back — cheap juice.
+    // Scale stays unsigned: facing is handled by flipX, not negative scale.
+    this.scene.tweens.killTweensOf(this);
+    this.scene.tweens.add({
+      targets: this,
+      scaleX: 1.35,
+      scaleY: 0.75,
+      duration: DASH_MS,
+      ease: 'Quad.easeOut',
+      onComplete: () => this.setScale(1, 1),
+    });
   }
 }
 
