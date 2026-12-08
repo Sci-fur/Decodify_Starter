@@ -94,13 +94,14 @@ export class PauseScene extends Phaser.Scene {
     mk(232, 'Resume', { primary: true, onClick: () => this.resume() });
     mk(292, 'Restart level', { onClick: () => this.restart() });
     mk(352, 'Quit to level select', { onClick: () => this.quit() });
+    mk(412, 'Home (title)', { onClick: () => this.goHome() });
 
     // Audio toggles — same persisted settings as the title-screen overlay.
-    this.addAudioToggle(410, 'Music', () => settings.music, () => {
+    this.addAudioToggle(460, 'Music', () => settings.music, () => {
       settings.toggleMusic();
       applyAudioSettings();
     });
-    this.addAudioToggle(456, 'Sound FX', () => settings.sfx, () => {
+    this.addAudioToggle(502, 'Sound FX', () => settings.sfx, () => {
       settings.toggleSfx();
       applyAudioSettings();
     });
@@ -182,5 +183,13 @@ export class PauseScene extends Phaser.Scene {
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
     manager.start(SCENES.LEVEL_SELECT);
+  }
+
+  private goHome(): void {
+    const manager = this.scene.manager;
+    manager.stop(SCENES.PAUSE);
+    manager.stop(SCENES.HUD);
+    manager.stop(SCENES.GAME);
+    manager.start(SCENES.TITLE);
   }
 }
