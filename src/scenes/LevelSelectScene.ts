@@ -43,6 +43,7 @@ export class LevelSelectScene extends Phaser.Scene {
   private mapRoot!: Phaser.GameObjects.Container;
   private selectionMarker!: Phaser.GameObjects.Graphics;
   private selected = 0;
+  private markerFromKeyboard = false;
   private dragging = false;
   private dragStart = { x: 0, y: 0, mx: 0, my: 0 };
   private card?: Phaser.GameObjects.Container;
@@ -98,6 +99,7 @@ export class LevelSelectScene extends Phaser.Scene {
       if (!match) return;
       const index = Number(match[1]) - 1;
       if (index < this.entries.length) {
+        this.markerFromKeyboard = true;
         this.select(index);
         this.startSelected();
       }
@@ -469,6 +471,7 @@ export class LevelSelectScene extends Phaser.Scene {
       }
     });
 
+    this.markerFromKeyboard = false;
     if (best >= 0) {
       this.select(best);
       this.openCard(this.entries[best]);
@@ -487,6 +490,7 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private move(delta: number): void {
     if (this.entries.length === 0) return;
+    this.markerFromKeyboard = true;
     const base = this.selected < 0 ? 0 : this.selected;
     this.select((base + delta + this.entries.length) % this.entries.length);
   }
@@ -494,7 +498,9 @@ export class LevelSelectScene extends Phaser.Scene {
   private drawSelectionMarker(): void {
     const g = this.selectionMarker;
     g.clear();
-    if (this.selected < 0) return;
+    // The triangle caret only appears while navigating with the keyboard —
+    // on the map it reads as a stray marker stuck to a pin.
+    if (this.selected < 0 || !this.markerFromKeyboard) return;
     const e = this.entries[this.selected];
     const x = this.mapRoot.x + e.x * this.mapRoot.scaleX;
     const y = this.mapRoot.y + (e.y - 42) * this.mapRoot.scaleY;
