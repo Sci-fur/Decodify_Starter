@@ -41,7 +41,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       });
     // Align with the toggle boxes above: names at left, boxes in one column.
     const envBox = scene.add
-      .rectangle(-w / 2 + 230, 100, 110, 30, 0x22304a)
+      .rectangle(-w / 2 + 230, 100, 96, 30, 0x22304a)
       .setStrokeStyle(2, 0x9fb4cc, 0.5)
       .setInteractive({ useHandCursor: true });
     const envLabel = scene.add
@@ -100,7 +100,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
     });
 
     const box = scene.add
-      .rectangle(x + 190, y, 74, 30, 0x22304a)
+      .rectangle(x + 190, y, 96, 30, 0x22304a)
       .setStrokeStyle(2, 0x9fb4cc, 0.5)
       .setInteractive({ useHandCursor: true });
 

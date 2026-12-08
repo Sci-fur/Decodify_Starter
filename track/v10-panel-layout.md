@@ -23,6 +23,8 @@ and Settings panels overlapped the panel content:
 - `src/ui/SettingsOverlay.ts`: Environment box/label moved from the far
   right (`w/2 - 30`) into the same column as the Music/SFX toggle boxes
   (`-w/2 + 230` = x 40), so all setting controls share one alignment.
+- `src/ui/SettingsOverlay.ts`: all three setting boxes (Music, Sound FX,
+  Environment) standardized to 96×30.
 
 ## Verification
 
