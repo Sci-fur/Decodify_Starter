@@ -65,6 +65,8 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       })
       .setOrigin(0.5)
       .setInteractive({ useHandCursor: true });
+    closeBtn.on('pointerover', () => closeBtn.setColor('#eaf3ff'));
+    closeBtn.on('pointerout', () => closeBtn.setColor('#9fb4cc'));
     closeBtn.on('pointerdown', () => this.close(onClose));
     parts.push(closeBtn);
 
@@ -87,6 +89,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       .rectangle(x, y, width, 30, 0x22304a)
       .setStrokeStyle(2, 0x9fb4cc, 0.5)
       .setInteractive({ useHandCursor: true });
+    this.addPressFeedback(box);
     const label = scene.add
       .text(x, y, '', {
         fontFamily: GAME.MONO,
@@ -169,6 +172,25 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       refresh();
     });
     return [this.makeNameText(scene, nameX, y, name), box.box, box.label];
+  }
+
+  /** Hover glow + click squash on any interactive box. */
+  private addPressFeedback(box: Phaser.GameObjects.Rectangle): void {
+    const scene = box.scene;
+    box.on('pointerover', () => {
+      box.setFillStyle(0x2e3d55);
+      scene.tweens.killTweensOf(box);
+      scene.tweens.add({ targets: box, scale: 1.05, duration: 120, ease: 'Sine.easeOut' });
+    });
+    box.on('pointerout', () => {
+      box.setFillStyle(0x22304a);
+      scene.tweens.killTweensOf(box);
+      scene.tweens.add({ targets: box, scale: 1, duration: 120, ease: 'Sine.easeOut' });
+    });
+    box.on('pointerdown', () => {
+      scene.tweens.killTweensOf(box);
+      scene.tweens.add({ targets: box, scale: 0.92, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
+    });
   }
 
   private close(onClose?: () => void): void {
