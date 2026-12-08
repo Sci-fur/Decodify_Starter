@@ -600,14 +600,56 @@ export class LevelSelectScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     closeTxt.on('pointerdown', () => this.closeCard());
 
-    c.add([dim, panel, title, sub, starLine, bestLine, playBtn, closeTxt]);
+    // Breathing glow behind PLAY so it reads as the primary action.
+    const playGlow = unlocked
+      ? this.add
+          .ellipse(0, h / 2 - 60, 200, 48, 0x2f9e6b, 0.28)
+          .setAlpha(0)
+      : undefined;
+    if (playGlow) {
+      this.tweens.add({
+        targets: playGlow,
+        alpha: { from: 0, to: 0.4 },
+        duration: 900,
+        delay: 700,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+
+    c.add([dim, panel, title, sub, starLine, bestLine, ...(playGlow ? [playGlow] : []), playBtn, closeTxt]);
+
+    // Entrance: spring scale-up + fade, then stagger the content in.
+    c.setScale(0.8).setAlpha(0);
+    this.tweens.add({ targets: c, scale: 1, duration: 380, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: c, alpha: 1, duration: 220 });
+
+    const stagger = [title, sub, starLine, bestLine, playBtn, closeTxt];
+    stagger.forEach((obj, i) => {
+      obj.setAlpha(0);
+      this.tweens.add({ targets: obj, alpha: 1, duration: 220, delay: 160 + i * 80 });
+    });
+
     this.add.existing(c);
     this.card = c;
   }
 
   private closeCard(): void {
-    this.card?.destroy();
+    const c = this.card;
+    if (!c) return;
     this.card = undefined;
+    // Smooth exit: shrink + fade, then destroy. Input stays intact — the
+    // container's interactive children keep their hit areas throughout.
+    this.tweens.killTweensOf(c);
+    this.tweens.add({
+      targets: c,
+      scale: 0.9,
+      alpha: 0,
+      duration: 160,
+      ease: 'Quad.easeIn',
+      onComplete: () => c.destroy(),
+    });
   }
 
   /* ------------------------------------------------------------- chrome */
