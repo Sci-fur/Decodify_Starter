@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { playSfx } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
@@ -31,7 +32,9 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
-    this.add
+    playSfx(this, complete ? 'win' : 'hurt', { volume: 0.6 });
+
+    const title = this.add
       .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
         fontFamily: GAME.FONT,
         fontSize: '54px',
@@ -41,7 +44,9 @@ export class ResultScene extends Phaser.Scene {
         strokeThickness: 8,
       })
       .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+      .setDepth(DEPTH.overlay)
+      .setScale(0);
+    this.tweens.add({ targets: title, scale: 1, duration: 520, ease: 'Back.easeOut', delay: 80 });
 
     this.add
       .text(GAME.WIDTH / 2, 172, level?.name ?? data.levelId, {
@@ -50,32 +55,94 @@ export class ResultScene extends Phaser.Scene {
         color: '#eaf3ff',
       })
       .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+      .setDepth(DEPTH.overlay)
+      .setAlpha(0);
+    this.tweens.add({
+      targets: this.children.list[this.children.list.length - 1],
+      alpha: 1,
+      duration: 300,
+      delay: 350,
+    });
 
-    const lines = complete
-      ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
-          `Lives remaining   ${data.lives}`,
-        ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+    // Star rating reveal (complete runs only).
+    if (complete && level) {
+      const totalCoins = (level.objects ?? []).filter((o) => o.type === 'coin').length;
+      const stars =
+        totalCoins === 0 ? 1 : data.coins >= totalCoins ? 3 : data.coins >= Math.ceil(totalCoins / 2) ? 2 : 1;
+      for (let i = 0; i < stars; i++) {
+        const star = this.add
+          .text(GAME.WIDTH / 2 - 60 + i * 60, 208, '★', {
+            fontFamily: GAME.FONT,
+            fontSize: '44px',
+            color: '#ffd166',
+            stroke: '#7a5a12',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5)
+          .setDepth(DEPTH.overlay)
+          .setScale(0);
+        this.tweens.add({
+          targets: star,
+          scale: 1,
+          duration: 380,
+          ease: 'Back.easeOut',
+          delay: 480 + i * 220,
+        });
+        this.tweens.add({
+          targets: star,
+          angle: { from: -18, to: 0 },
+          duration: 380,
+          delay: 480 + i * 220,
+        });
+      }
+      // Confetti burst on 3 stars.
+      if (stars === 3) {
+        const emitter = this.add.particles(GAME.WIDTH / 2, 180, 'particle', {
+          speed: { min: 120, max: 320 },
+          angle: { min: 200, max: 340 },
+          lifespan: 900,
+          quantity: 0,
+          scale: { start: 1.6, end: 0 },
+          tint: [0xffd166, 0x7ef2d0, 0xef476f, 0x5aa9f2],
+        });
+        emitter.explode(60);
+        this.time.delayedCall(1200, () => emitter.destroy());
+      }
+    }
 
-    this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
-        fontFamily: GAME.MONO,
-        fontSize: '17px',
-        color: '#dbe7ff',
-        align: 'center',
-        lineSpacing: 8,
-      })
-      .setOrigin(0.5, 0)
-      .setDepth(DEPTH.overlay);
+    // Stats count up from zero.
+    const statsY = 268;
+    const mkStat = (label: string, value: number, y: number, suffix = '') => {
+      const txt = this.add
+        .text(GAME.WIDTH / 2 - 110, y, '', {
+          fontFamily: GAME.MONO,
+          fontSize: '18px',
+          color: '#dbe7ff',
+          align: 'left',
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(DEPTH.overlay);
+      const counter = { v: 0 };
+      this.tweens.addCounter({
+        from: 0,
+        to: value,
+        duration: 900,
+        delay: 620,
+        onUpdate: (tw) => {
+          counter.v = Math.round(tw.getValue() ?? 0);
+          txt.setText(`${label.padEnd(18)} ${counter.v}${suffix}`);
+        },
+      });
+    };
+    mkStat('Coins', data.coins, statsY);
+    mkStat('Score', data.score, statsY + 30);
+    if (complete) mkStat('Lives', data.lives, statsY + 60);
 
     if (complete && best) {
       this.add
         .text(
           GAME.WIDTH / 2,
-          316,
+          358,
           `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
           {
             fontFamily: GAME.MONO,
@@ -87,18 +154,45 @@ export class ResultScene extends Phaser.Scene {
         .setDepth(DEPTH.overlay);
     }
 
-    if (complete && next) {
-      new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
-        primary: true,
-        onClick: () => this.startNext(next.id),
+    const buttons: Button[] = [];
+    const mkBtn = (y: number, label: string, opts: { primary?: boolean; onClick: () => void }) => {
+      const b = new Button(this, GAME.WIDTH / 2, y, label, opts);
+      b.setAlpha(0).setY(y + 26);
+      this.tweens.add({
+        targets: b,
+        alpha: 1,
+        y,
+        duration: 320,
+        ease: 'Back.easeOut',
+        delay: 900 + buttons.length * 110,
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
+      buttons.push(b);
+      return b;
+    };
+
+    if (complete && next) {
+      mkBtn(412, `Next: ${next.name}`, { primary: true, onClick: () => this.startNext(next.id) });
+      mkBtn(472, 'Retry this level', { onClick: () => this.retry() });
+      // Pulsing halo behind Next to guide the player forward.
+      const halo = this.add
+        .ellipse(GAME.WIDTH / 2, 412, 300, 62, 0x2f9e6b, 0.22)
+        .setDepth(DEPTH.overlay - 0.5)
+        .setAlpha(0);
+      this.tweens.add({
+        targets: halo,
+        alpha: { from: 0, to: 0.4 },
+        duration: 900,
+        delay: 1200,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
     } else {
-      new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
+      mkBtn(412, complete ? 'Back to level select' : 'Try again', {
         primary: !complete,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+      mkBtn(472, 'Level select', { onClick: () => this.toSelect() });
     }
 
     this.add

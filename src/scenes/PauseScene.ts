@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { applyAudioSettings, playSfx } from '@/core/audio';
+import { settings } from '@/systems/Settings';
 import { Button } from '@/ui/Button';
 import { input } from '@/systems/InputManager';
 
@@ -16,12 +18,28 @@ export class PauseScene extends Phaser.Scene {
     input.clearTransient();
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.72)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.8)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay - 1);
 
-    this.add
+    playSfx(this, 'click', { volume: 0.5, detune: -300 });
+
+    // Soft glow behind the title.
+    const glow = this.add
+      .circle(GAME.WIDTH / 2, 120, 130, 0xffd166, 0.08)
+      .setDepth(DEPTH.overlay - 0.5);
+    this.tweens.add({
+      targets: glow,
+      alpha: { from: 0.05, to: 0.16 },
+      scale: { from: 0.9, to: 1.08 },
+      duration: 900,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    const title = this.add
       .text(GAME.WIDTH / 2, 132, 'PAUSED', {
         fontFamily: GAME.FONT,
         fontSize: '52px',
@@ -31,17 +49,65 @@ export class PauseScene extends Phaser.Scene {
         strokeThickness: 8,
       })
       .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
-
-    new Button(this, GAME.WIDTH / 2, 232, 'Resume', {
-      primary: true,
-      onClick: () => this.resume(),
+      .setDepth(DEPTH.overlay)
+      .setScale(0);
+    this.tweens.add({
+      targets: title,
+      scale: 1,
+      duration: 480,
+      ease: 'Back.easeOut',
+      delay: 60,
     });
-    new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() });
-    new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() });
+
+    const resumeGlow = this.add
+      .ellipse(GAME.WIDTH / 2, 232, 280, 60, 0x2f9e6b, 0.25)
+      .setDepth(DEPTH.overlay - 0.5)
+      .setAlpha(0);
+    this.tweens.add({
+      targets: resumeGlow,
+      alpha: { from: 0, to: 0.35 },
+      duration: 800,
+      delay: 350,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    const buttons: Button[] = [];
+    const mk = (y: number, label: string, opts: { primary?: boolean; onClick: () => void }) => {
+      const b = new Button(this, GAME.WIDTH / 2, y, label, opts);
+      // Buttons must sit above the dim overlay or they render greyed out.
+      b.setDepth(DEPTH.overlay);
+      b.setAlpha(0).setY(y + 26);
+      this.tweens.add({
+        targets: b,
+        alpha: 1,
+        y,
+        duration: 320,
+        ease: 'Back.easeOut',
+        delay: 220 + buttons.length * 90,
+      });
+      buttons.push(b);
+      return b;
+    };
+
+    mk(232, 'Resume', { primary: true, onClick: () => this.resume() });
+    mk(292, 'Restart level', { onClick: () => this.restart() });
+    mk(352, 'Quit to level select', { onClick: () => this.quit() });
+    mk(412, 'Home (title)', { onClick: () => this.goHome() });
+
+    // Audio toggles — same persisted settings as the title-screen overlay.
+    this.addAudioToggle(460, 'Music', () => settings.music, () => {
+      settings.toggleMusic();
+      applyAudioSettings();
+    });
+    this.addAudioToggle(502, 'Sound FX', () => settings.sfx, () => {
+      settings.toggleSfx();
+      applyAudioSettings();
+    });
 
     this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 18, 'ESC / P  resume      R  restart      Q  quit', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#c9d6e8',
@@ -59,6 +125,43 @@ export class PauseScene extends Phaser.Scene {
     once('keydown-P', () => this.resume());
     once('keydown-R', () => this.restart());
     once('keydown-Q', () => this.quit());
+  }
+
+  /** Small ON/OFF pill wired to the persisted audio settings. */
+  private addAudioToggle(
+    y: number,
+    label: string,
+    read: () => boolean,
+    onToggle: () => void,
+  ): void {
+    const w = 220;
+    const box = this.add
+      .rectangle(GAME.WIDTH / 2, y, w, 34, 0x22304a, 0.9)
+      .setStrokeStyle(1, 0x9fb4cc, 0.5)
+      .setDepth(DEPTH.overlay)
+      .setInteractive({ useHandCursor: true });
+    const text = this.add
+      .text(GAME.WIDTH / 2, y, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        color: '#dbe7ff',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
+    const refresh = () => {
+      const on = read();
+      text.setText(`${label}:  ${on ? 'ON' : 'OFF'}`).setColor(on ? '#7ef2d0' : '#c98a8a');
+    };
+    refresh();
+
+    box.on('pointerover', () => box.setFillStyle(0x2e3d55));
+    box.on('pointerout', () => box.setFillStyle(0x22304a));
+    box.on('pointerdown', () => {
+      onToggle();
+      refresh();
+      playSfx(this, 'click', { volume: 0.4 });
+    });
   }
 
   private resume(): void {
@@ -80,5 +183,13 @@ export class PauseScene extends Phaser.Scene {
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
     manager.start(SCENES.LEVEL_SELECT);
+  }
+
+  private goHome(): void {
+    const manager = this.scene.manager;
+    manager.stop(SCENES.PAUSE);
+    manager.stop(SCENES.HUD);
+    manager.stop(SCENES.GAME);
+    manager.start(SCENES.TITLE);
   }
 }
