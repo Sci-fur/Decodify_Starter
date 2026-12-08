@@ -13,7 +13,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
     super(scene, GAME.WIDTH / 2, GAME.HEIGHT / 2);
 
     const w = 380;
-    const h = 300;
+    const h = 336;
 
     const dim = scene.add
       .rectangle(-GAME.WIDTH / 2, -GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.66)
