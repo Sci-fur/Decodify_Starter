@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
-import { playSfx } from '@/core/audio';
+import { applyAudioSettings, playSfx } from '@/core/audio';
+import { settings } from '@/systems/Settings';
 import { Button } from '@/ui/Button';
 import { input } from '@/systems/InputManager';
 
@@ -75,6 +76,8 @@ export class PauseScene extends Phaser.Scene {
     const buttons: Button[] = [];
     const mk = (y: number, label: string, opts: { primary?: boolean; onClick: () => void }) => {
       const b = new Button(this, GAME.WIDTH / 2, y, label, opts);
+      // Buttons must sit above the dim overlay or they render greyed out.
+      b.setDepth(DEPTH.overlay);
       b.setAlpha(0).setY(y + 26);
       this.tweens.add({
         targets: b,
@@ -92,8 +95,18 @@ export class PauseScene extends Phaser.Scene {
     mk(292, 'Restart level', { onClick: () => this.restart() });
     mk(352, 'Quit to level select', { onClick: () => this.quit() });
 
+    // Audio toggles — same persisted settings as the title-screen overlay.
+    this.addAudioToggle(410, 'Music', () => settings.music, () => {
+      settings.toggleMusic();
+      applyAudioSettings();
+    });
+    this.addAudioToggle(456, 'Sound FX', () => settings.sfx, () => {
+      settings.toggleSfx();
+      applyAudioSettings();
+    });
+
     this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 18, 'ESC / P  resume      R  restart      Q  quit', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#c9d6e8',
@@ -111,6 +124,43 @@ export class PauseScene extends Phaser.Scene {
     once('keydown-P', () => this.resume());
     once('keydown-R', () => this.restart());
     once('keydown-Q', () => this.quit());
+  }
+
+  /** Small ON/OFF pill wired to the persisted audio settings. */
+  private addAudioToggle(
+    y: number,
+    label: string,
+    read: () => boolean,
+    onToggle: () => void,
+  ): void {
+    const w = 220;
+    const box = this.add
+      .rectangle(GAME.WIDTH / 2, y, w, 34, 0x22304a, 0.9)
+      .setStrokeStyle(1, 0x9fb4cc, 0.5)
+      .setDepth(DEPTH.overlay)
+      .setInteractive({ useHandCursor: true });
+    const text = this.add
+      .text(GAME.WIDTH / 2, y, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        color: '#dbe7ff',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
+    const refresh = () => {
+      const on = read();
+      text.setText(`${label}:  ${on ? 'ON' : 'OFF'}`).setColor(on ? '#7ef2d0' : '#c98a8a');
+    };
+    refresh();
+
+    box.on('pointerover', () => box.setFillStyle(0x2e3d55));
+    box.on('pointerout', () => box.setFillStyle(0x22304a));
+    box.on('pointerdown', () => {
+      onToggle();
+      refresh();
+      playSfx(this, 'click', { volume: 0.4 });
+    });
   }
 
   private resume(): void {
