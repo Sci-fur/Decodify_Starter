@@ -18,12 +18,19 @@ interface MapEntry {
   index: number;
 }
 
-const ZONE_COLORS = [0x3f6b35, 0x4a3a6b, 0x6b4a2f, 0x2f4a6b];
 const SEA_W = 1040;
-const ISLAND_W = 920;
-const ISLAND_H = 430;
-const ISLAND_GAP = 150;
-const MAP_TOP = 80;
+const MAP_H = 660;
+const LANE_Y = [300, 435];
+
+/** Island silhouette + palette per level theme — hill, crag, camp, night. */
+const ISLAND_STYLES: Record<string, { rx: number; ry: number; wobble: number; grass: number }> = {
+  meadow: { rx: 170, ry: 95, wobble: 0.1, grass: 0x4e9a4e },
+  dusk: { rx: 150, ry: 110, wobble: 0.16, grass: 0x6b4a7e },
+  cave: { rx: 130, ry: 125, wobble: 0.22, grass: 0x5a5f7d },
+  night: { rx: 155, ry: 100, wobble: 0.13, grass: 0x2f3a5e },
+};
+const ISLAND_SAND = 0xe3c286;
+const FALLBACK_STYLE = ISLAND_STYLES.meadow;
 
 /**
  * Level select as a fantasy world map: pan with drag, zoom with the wheel,
@@ -98,29 +105,20 @@ export class LevelSelectScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ layout */
 
-  private mapHeight(): number {
-    return MAP_TOP * 2 + WORLDS.length * ISLAND_H + (WORLDS.length - 1) * ISLAND_GAP;
-  }
-
-  private islandCenter(worldIndex: number): { x: number; y: number } {
-    return {
-      x: SEA_W / 2,
-      y: MAP_TOP + ISLAND_H / 2 + worldIndex * (ISLAND_H + ISLAND_GAP),
-    };
-  }
-
   private buildEntries(): void {
-    let index = 0;
-    WORLDS.forEach((world, worldIndex) => {
-      const c = this.islandCenter(worldIndex);
-      const n = world.levels.length;
-      world.levels.forEach((level, i) => {
-        // Winding path across the island: alternating heights, jittered.
-        const t = n === 1 ? 0.5 : i / (n - 1);
-        const lx = -ISLAND_W / 2 + 120 + t * (ISLAND_W - 240) + Math.sin(i * 1.7 + worldIndex) * 36;
-        const ly = Math.sin(i * 2.1 + worldIndex * 0.8) * 78;
-        this.entries.push({ level, world, worldIndex, x: c.x + lx, y: c.y + ly, index: index++ });
-      });
+    // Journey order across all worlds, then scattered as islands on two
+    // serpentine lanes — every level gets its own island.
+    const flat: { level: LevelDef; world: World; worldIndex: number }[] = [];
+    WORLDS.forEach((world, worldIndex) =>
+      world.levels.forEach((level) => flat.push({ level, world, worldIndex })),
+    );
+    const n = flat.length;
+    flat.forEach((item, i) => {
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      const lane = i % LANE_Y.length;
+      const cx = 210 + t * (SEA_W - 420) + Math.sin(i * 2.3) * 24;
+      const cy = LANE_Y[lane] + Math.cos(i * 1.7) * 30;
+      this.entries.push({ ...item, x: cx, y: cy, index: i });
     });
   }
 
@@ -144,89 +142,28 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private drawMap(): void {
     const g = this.add.graphics();
-    const mapH = this.mapHeight();
     // Text can't live inside Graphics — staged here, added after `g`.
     const overlayTexts: Phaser.GameObjects.Text[] = [];
 
     // Sea — one continuous chart sheet.
     g.fillStyle(0x14324e, 1);
-    g.fillRect(0, 0, SEA_W, mapH);
+    g.fillRect(0, 0, SEA_W, MAP_H);
     g.fillStyle(0x1a4066, 0.5);
-    g.fillRect(0, 0, SEA_W, mapH / 2);
+    g.fillRect(0, 0, SEA_W, MAP_H / 2);
     for (let i = 0; i < 48; i++) {
       g.fillStyle(0x9fd0e8, 0.16);
-      g.fillCircle((i * 173 + 40) % SEA_W, (i * 97 + 25) % mapH, 2.5);
+      g.fillCircle((i * 173 + 40) % SEA_W, (i * 97 + 25) % MAP_H, 2.5);
     }
     // Darker vignette so the sheet edge reads as a map border.
     g.lineStyle(12, 0x0b1d33, 0.5);
-    g.strokeRect(6, 6, SEA_W - 12, mapH - 12);
+    g.strokeRect(6, 6, SEA_W - 12, MAP_H - 12);
 
-    // Compass rose in the top-right corner of the sea.
-    this.drawCompass(g, SEA_W - 92, MAP_TOP + 62, overlayTexts);
-
-    // One island per world: sand rim, grass top, meadow tint, decor.
+    // World name banners along the top margin of the sea.
     WORLDS.forEach((world, wi) => {
-      const c = this.islandCenter(wi);
-      const color = ZONE_COLORS[wi % ZONE_COLORS.length];
-      const seed = wi * 7.3 + 1.7;
-
-      g.fillStyle(0xe3c286, 1);
-      g.fillPoints(this.blobPoints(c.x, c.y, ISLAND_W / 2 + 24, ISLAND_H / 2 + 24, seed), true);
-      g.fillStyle(color, 1);
-      g.fillPoints(this.blobPoints(c.x, c.y, ISLAND_W / 2, ISLAND_H / 2, seed), true);
-      g.fillStyle(0xffffff, 0.07);
-      g.fillPoints(
-        this.blobPoints(c.x - 60, c.y - 40, ISLAND_W / 2 - 170, ISLAND_H / 2 - 130, seed * 0.5),
-        true,
-      );
-
-      // Interior details: mountain peaks up top, a lake low on the shore.
-      const peak = (px: number, py: number, s: number) => {
-        g.fillStyle(0x7d8aa0, 1);
-        g.fillTriangle(px - s, py, px + s, py, px, py - s * 1.5);
-        g.fillStyle(0xf4f8ff, 1);
-        g.fillTriangle(px - s * 0.35, py - s * 0.95, px, py - s * 1.5, px + s * 0.35, py - s * 0.95);
-      };
-      peak(c.x - ISLAND_W * 0.32, c.y - ISLAND_H / 2 + 120, 34);
-      peak(c.x - ISLAND_W * 0.18, c.y - ISLAND_H / 2 + 132, 26);
-      peak(c.x + ISLAND_W * 0.34, c.y - ISLAND_H / 2 + 128, 30);
-
-      g.fillStyle(0x3f7fbf, 0.9);
-      g.fillEllipse(c.x + ISLAND_W * 0.22, c.y + ISLAND_H / 2 - 78, 150, 52);
-      g.fillStyle(0x9fd0e8, 0.5);
-      g.fillEllipse(c.x + ISLAND_W * 0.22 - 20, c.y + ISLAND_H / 2 - 92, 70, 18);
-
-      // Dotted coastline.
-      const shore = this.blobPoints(c.x, c.y, ISLAND_W / 2 + 12, ISLAND_H / 2 + 12, seed);
-      g.lineStyle(2, 0xb98d4f, 0.5);
-      g.strokePoints(shore, true);
-
-      // Trees and rocks, kept clear of pins and the banner.
-      for (let k = 0; k < 16; k++) {
-        const a = k * 2.399 + wi * 1.3;
-        const rr = 0.42 + ((k * 37 + wi * 11) % 10) / 16;
-        const px = c.x + Math.cos(a) * (ISLAND_W / 2 - 70) * rr;
-        const py = c.y + Math.sin(a) * (ISLAND_H / 2 - 60) * rr;
-        if (py < c.y - ISLAND_H / 2 + 90) continue;
-        if (this.entries.some((e) => e.worldIndex === wi && Math.hypot(e.x - px, e.y - py) < 110))
-          continue;
-        if (k % 3 === 0) {
-          g.fillStyle(0x8d939e, 1);
-          g.fillEllipse(px, py, 14, 8);
-        } else {
-          g.fillStyle(0x6b4a2f, 1);
-          g.fillRect(px - 2, py - 4, 4, 9);
-          g.fillStyle(0x2f6b33, 1);
-          g.fillCircle(px, py - 11, 9);
-          g.fillCircle(px - 6, py - 7, 6.5);
-          g.fillCircle(px + 6, py - 7, 6.5);
-        }
-      }
-
-      // World banner near the top of the island.
+      const bx = SEA_W / 2 + (wi - (WORLDS.length - 1) / 2) * 340;
       overlayTexts.push(
         this.add
-          .text(c.x, c.y - ISLAND_H / 2 + 26, world.name.toUpperCase(), {
+          .text(bx, 46, world.name.toUpperCase(), {
             fontFamily: GAME.FONT,
             fontSize: '22px',
             fontStyle: 'bold',
@@ -238,7 +175,10 @@ export class LevelSelectScene extends Phaser.Scene {
       );
     });
 
-    // Winding dotted path through every pin, in journey order.
+    // One island per level — silhouette and palette follow the level theme.
+    this.entries.forEach((entry) => this.drawIsland(g, entry));
+
+    // Dotted sailing route through every island, in journey order.
     for (let i = 0; i < this.entries.length - 1; i++) {
       const a = this.entries[i];
       const b = this.entries[i + 1];
@@ -252,27 +192,6 @@ export class LevelSelectScene extends Phaser.Scene {
       }
     }
 
-    // Fog over islands whose levels are all still locked.
-    WORLDS.forEach((world, wi) => {
-      const anyUnlocked = world.levels.some((l) => save.isUnlocked(l.id));
-      if (anyUnlocked) return;
-      const c = this.islandCenter(wi);
-      g.fillStyle(0x9aa8c0, 0.35);
-      g.fillPoints(this.blobPoints(c.x, c.y, ISLAND_W / 2, ISLAND_H / 2, wi * 7.3 + 1.7), true);
-      overlayTexts.push(
-        this.add
-          .text(c.x, c.y, 'Unexplored territory', {
-            fontFamily: GAME.FONT,
-            fontSize: '26px',
-            fontStyle: 'bold',
-            color: '#c9d6e8',
-            stroke: '#141021',
-            strokeThickness: 4,
-          })
-          .setOrigin(0.5),
-      );
-    });
-
     // Background must sit UNDER the landmarks — adding g last once painted
     // the opaque parchment over every pin and hid all names.
     this.mapRoot.add(g);
@@ -280,44 +199,97 @@ export class LevelSelectScene extends Phaser.Scene {
     this.entries.forEach((entry) => this.mapRoot.add(this.buildLandmark(entry)));
   }
 
-  /** Decorative compass rose for the sea chart. */
-  private drawCompass(
-    g: Phaser.GameObjects.Graphics,
-    x: number,
-    y: number,
-    overlayTexts: Phaser.GameObjects.Text[],
-  ): void {
-    g.fillStyle(0xe9d8ae, 0.92);
-    g.fillCircle(x, y, 30);
-    g.fillStyle(0xf7ecd0, 1);
-    g.fillCircle(x, y, 23);
-    g.lineStyle(2, 0x8a6a35, 0.9);
-    g.strokeCircle(x, y, 30);
-    g.lineStyle(1.5, 0x8a6a35, 0.7);
-    g.strokeCircle(x, y, 23);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      g.lineBetween(
-        x + Math.cos(a) * 23,
-        y + Math.sin(a) * 23,
-        x + Math.cos(a) * 30,
-        y + Math.sin(a) * 30,
-      );
+  /** A single level's island: themed shape, sand rim, accent, decor, fog. */
+  private drawIsland(g: Phaser.GameObjects.Graphics, entry: MapEntry): void {
+    const st = ISLAND_STYLES[entry.level.theme ?? ''] ?? FALLBACK_STYLE;
+    const { x: cx, y: cy } = entry;
+    const seed = entry.index * 3.71 + entry.worldIndex * 1.37;
+    const { rx, ry } = st;
+
+    // Sand rim, grass top, soft inner light.
+    g.fillStyle(ISLAND_SAND, 1);
+    g.fillPoints(this.blobPoints(cx, cy, rx + 22, ry + 22, seed), true);
+    g.fillStyle(st.grass, 1);
+    g.fillPoints(this.blobPoints(cx, cy, rx, ry, seed), true);
+    g.fillStyle(0xffffff, 0.07);
+    g.fillPoints(this.blobPoints(cx - rx * 0.15, cy - ry * 0.2, rx * 0.55, ry * 0.5, seed * 0.5), true);
+
+    // Theme accent — the "concept" detail on each island.
+    const theme = entry.level.theme ?? 'meadow';
+    if (theme === 'meadow') {
+      // Little home: cabin with a pitched roof.
+      const hx = cx - rx * 0.4;
+      const hy = cy - ry * 0.3;
+      g.fillStyle(0xa06a3c, 1);
+      g.fillRect(hx - 9, hy - 8, 18, 14);
+      g.fillStyle(0x7c4a26, 1);
+      g.fillTriangle(hx - 13, hy - 8, hx + 13, hy - 8, hx, hy - 25);
+      g.fillStyle(0x5aa9f2, 1);
+      g.fillRect(hx - 3, hy - 2, 6, 8);
+    } else if (theme === 'cave') {
+      // Rocky crags.
+      for (const [ox, s] of [
+        [-0.42, 20],
+        [0.48, 16],
+      ] as const) {
+        const px = cx + ox * rx;
+        const py = cy - ry * 0.32;
+        g.fillStyle(0x3a3d5c, 1);
+        g.fillTriangle(px - s, py, px + s, py, px, py - s * 1.6);
+        g.fillStyle(0x8f7bd8, 0.8);
+        g.fillTriangle(px - s * 0.3, py - s, px, py - s * 1.6, px + s * 0.3, py - s);
+      }
+    } else if (theme === 'night') {
+      // Crescent moon.
+      const mx = cx + rx * 0.45;
+      const my = cy - ry * 0.42;
+      g.fillStyle(0xf4f0d8, 1);
+      g.fillCircle(mx, my, 9);
+      g.fillStyle(st.grass, 1);
+      g.fillCircle(mx + 4, my - 3, 8);
+    } else {
+      // Dusk: campfire.
+      const fx = cx + rx * 0.45;
+      const fy = cy - ry * 0.34;
+      g.fillStyle(0x6b4a2f, 1);
+      g.fillRect(fx - 2, fy - 2, 4, 9);
+      g.fillStyle(0xe38f5c, 1);
+      g.fillTriangle(fx - 4, fy - 2, fx + 4, fy - 2, fx, fy - 11);
+      g.fillStyle(0xf7d08a, 1);
+      g.fillCircle(fx, fy - 6, 2);
     }
-    g.fillStyle(0xb03a2e, 1);
-    g.fillTriangle(x, y - 19, x - 5, y, x + 5, y);
-    g.fillStyle(0x2e4a7a, 1);
-    g.fillTriangle(x, y + 19, x - 5, y, x + 5, y);
-    overlayTexts.push(
-      this.add
-        .text(x, y - 44, 'N', {
-          fontFamily: GAME.FONT,
-          fontSize: '15px',
-          fontStyle: 'bold',
-          color: '#f4e3b2',
-        })
-        .setOrigin(0.5),
-    );
+
+    // Trees and rocks on the upper half, clear of the central pin + tag.
+    const decor: [number, number, 'tree' | 'rock'][] = [
+      [-0.52, -0.18, 'tree'],
+      [0.5, -0.28, 'tree'],
+      [-0.12, -0.55, 'rock'],
+    ];
+    for (const [ox, oy, kind] of decor) {
+      const px = cx + ox * rx;
+      const py = cy + oy * ry;
+      if (kind === 'rock') {
+        g.fillStyle(0x8d939e, 1);
+        g.fillEllipse(px, py, 15, 9);
+      } else {
+        g.fillStyle(0x6b4a2f, 1);
+        g.fillRect(px - 2, py - 4, 4, 9);
+        g.fillStyle(0x2f6b33, 1);
+        g.fillCircle(px, py - 11, 9);
+        g.fillCircle(px - 6, py - 7, 6.5);
+        g.fillCircle(px + 6, py - 7, 6.5);
+      }
+    }
+
+    // Dotted coastline.
+    g.lineStyle(2, 0xb98d4f, 0.5);
+    g.strokePoints(this.blobPoints(cx, cy, rx + 11, ry + 11, seed), true);
+
+    // Locked islands sit under fog.
+    if (!save.isUnlocked(entry.level.id)) {
+      g.fillStyle(0xb9c6dd, 0.4);
+      g.fillPoints(this.blobPoints(cx, cy, rx, ry, seed), true);
+    }
   }
 
   /** A location pin plus a parchment name tag for one level. */
@@ -641,7 +613,7 @@ export class LevelSelectScene extends Phaser.Scene {
   /* ------------------------------------------------------------- chrome */
 
   private fitView(): void {
-    const mapH = this.mapHeight();
+    const mapH = MAP_H;
     // Centre the whole sea (and its islands) in the area above the journal bar.
     const availH = GAME.HEIGHT - 46;
     const scale = Phaser.Math.Clamp(
@@ -691,6 +663,60 @@ export class LevelSelectScene extends Phaser.Scene {
         stroke: '#1b2430',
         strokeThickness: 5,
       })
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud);
+
+    // Clickable HOME button under the title — back to the landing page.
+    const home = this.add
+      .text(18, 58, '⌂  HOME', {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+        stroke: '#1b2430',
+        strokeThickness: 4,
+      })
+      .setOrigin(0, 0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud)
+      .setInteractive({ useHandCursor: true });
+    home.on('pointerover', () => home.setColor('#fff0b8'));
+    home.on('pointerout', () => home.setColor('#ffd166'));
+    home.on('pointerdown', () => this.scene.start(SCENES.TITLE));
+
+    // Compass rose fixed above the map, top-right corner of the screen.
+    const cx = GAME.WIDTH - 52;
+    const cy = 66;
+    const rose = this.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud);
+    rose.fillStyle(0xe9d8ae, 0.92);
+    rose.fillCircle(cx, cy, 26);
+    rose.fillStyle(0xf7ecd0, 1);
+    rose.fillCircle(cx, cy, 20);
+    rose.lineStyle(2, 0x8a6a35, 0.9);
+    rose.strokeCircle(cx, cy, 26);
+    rose.lineStyle(1.5, 0x8a6a35, 0.7);
+    rose.strokeCircle(cx, cy, 20);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      rose.lineBetween(
+        cx + Math.cos(a) * 20,
+        cy + Math.sin(a) * 20,
+        cx + Math.cos(a) * 26,
+        cy + Math.sin(a) * 26,
+      );
+    }
+    rose.fillStyle(0xb03a2e, 1);
+    rose.fillTriangle(cx, cy - 16, cx - 4, cy, cx + 4, cy);
+    rose.fillStyle(0x2e4a7a, 1);
+    rose.fillTriangle(cx, cy + 16, cx - 4, cy, cx + 4, cy);
+    this.add
+      .text(cx, cy - 36, 'N', {
+        fontFamily: GAME.FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#f4e3b2',
+      })
+      .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud);
   }
