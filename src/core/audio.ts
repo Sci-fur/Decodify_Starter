@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { settings } from '@/systems/Settings';
+import { settings, type VolumeLevel } from '@/systems/Settings';
 
 /**
  * Thin wrapper over Phaser's sound manager.
@@ -15,6 +15,10 @@ import { settings } from '@/systems/Settings';
 const MUSIC_KEY = 'music';
 const MUSIC_VOLUME = 0.16;
 
+/** Volume-level multipliers from the Settings overlay (LOW / MED / HIGH). */
+const MUSIC_VOL: Record<VolumeLevel, number> = { low: 0.55, medium: 1, high: 1.7 };
+const SFX_VOL: Record<VolumeLevel, number> = { low: 0.5, medium: 1, high: 1.6 };
+
 let music: (Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound) | null = null;
 let unlockBound = false;
 
@@ -26,7 +30,11 @@ export function playSfx(
 ): void {
   if (!settings.sfx) return;
   if (!scene.cache.audio.exists(key)) return;
-  scene.sound.play(key, { volume: 0.6, ...config });
+  const base = typeof config.volume === 'number' ? config.volume : 0.6;
+  scene.sound.play(key, {
+    ...config,
+    volume: Phaser.Math.Clamp(base * SFX_VOL[settings.sfxVolume], 0, 1),
+  });
 }
 
 /**
@@ -59,7 +67,9 @@ export function startMusic(scene: Phaser.Scene): void {
   if (settings.music && !music.isPlaying) music.play();
 }
 
-/** Push the current music/sfx toggles into live audio state. */
+/** Push the current music/sfx toggles and volumes into live audio state. */
 export function applyAudioSettings(): void {
-  if (music) music.setVolume(settings.music ? MUSIC_VOLUME : 0);
+  if (music) {
+    music.setVolume(settings.music ? MUSIC_VOLUME * MUSIC_VOL[settings.musicVolume] : 0);
+  }
 }
