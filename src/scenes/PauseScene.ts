@@ -101,15 +101,10 @@ export class PauseScene extends Phaser.Scene {
       .rectangle(GAME.WIDTH / 2, 432, 280, 1, 0xd8b36a, 0.4)
       .setDepth(DEPTH.overlay);
 
-    // Audio toggles — same width as the menu Buttons, same persisted settings.
-    this.addAudioToggle(456, 'Music', () => settings.music, () => {
-      settings.toggleMusic();
-      applyAudioSettings();
-    });
-    this.addAudioToggle(494, 'Sound FX', () => settings.sfx, () => {
-      settings.toggleSfx();
-      applyAudioSettings();
-    });
+    // Audio rows — ON/OFF toggle + volume cycler, same persisted settings
+    // as the title screen's Settings overlay.
+    this.addAudioRow(456, 'Music', 'music');
+    this.addAudioRow(494, 'Sound FX', 'sfx');
 
     this.add
       .text(GAME.WIDTH / 2, GAME.HEIGHT - 18, 'ESC / P  resume      R  restart      Q  quit', {
@@ -132,40 +127,61 @@ export class PauseScene extends Phaser.Scene {
     once('keydown-Q', () => this.quit());
   }
 
-  /** Small ON/OFF pill wired to the persisted audio settings. */
-  private addAudioToggle(
-    y: number,
-    label: string,
-    read: () => boolean,
-    onToggle: () => void,
-  ): void {
-    const w = 240;
-    const box = this.add
-      .rectangle(GAME.WIDTH / 2, y, w, 30, 0x22304a, 0.9)
-      .setStrokeStyle(1, 0x9fb4cc, 0.5)
-      .setDepth(DEPTH.overlay)
-      .setInteractive({ useHandCursor: true });
-    const text = this.add
-      .text(GAME.WIDTH / 2, y, '', {
-        fontFamily: GAME.MONO,
-        fontSize: '14px',
-        color: '#dbe7ff',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+  /**
+   * One audio row: an ON/OFF pill plus a LOW/MEDIUM/HIGH volume cycler,
+   * centred as a pair. `kind` picks the settings pair ('music' | 'sfx').
+   */
+  private addAudioRow(y: number, label: string, kind: 'music' | 'sfx'): void {
+    const enabled = kind === 'music' ? () => settings.music : () => settings.sfx;
+    const volume = kind === 'music' ? () => settings.musicVolume : () => settings.sfxVolume;
+    const toggleW = 170;
+    const volW = 120;
+    const gap = 20;
+    const pairLeft = GAME.WIDTH / 2 - (toggleW + gap + volW) / 2;
+    const toggleX = pairLeft + toggleW / 2;
+    const volX = pairLeft + toggleW + gap + volW / 2;
 
-    const refresh = () => {
-      const on = read();
-      text.setText(`${label}:  ${on ? 'ON' : 'OFF'}`).setColor(on ? '#7ef2d0' : '#c98a8a');
+    const mkPill = (x: number, w: number) => {
+      const box = this.add
+        .rectangle(x, y, w, 30, 0x22304a, 0.9)
+        .setStrokeStyle(1, 0x9fb4cc, 0.5)
+        .setDepth(DEPTH.overlay)
+        .setInteractive({ useHandCursor: true });
+      const text = this.add
+        .text(x, y, '', {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          color: '#dbe7ff',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+      box.on('pointerover', () => box.setFillStyle(0x2e3d55));
+      box.on('pointerout', () => box.setFillStyle(0x22304a));
+      return { box, text };
     };
-    refresh();
 
-    box.on('pointerover', () => box.setFillStyle(0x2e3d55));
-    box.on('pointerout', () => box.setFillStyle(0x22304a));
-    box.on('pointerdown', () => {
-      onToggle();
-      refresh();
+    const toggle = mkPill(toggleX, toggleW);
+    const refreshToggle = () => {
+      const on = enabled();
+      toggle.text.setText(`${label}:  ${on ? 'ON' : 'OFF'}`).setColor(on ? '#7ef2d0' : '#c98a8a');
+    };
+    refreshToggle();
+    toggle.box.on('pointerdown', () => {
+      if (kind === 'music') settings.toggleMusic();
+      else settings.toggleSfx();
+      applyAudioSettings();
+      refreshToggle();
       playSfx(this, 'click', { volume: 0.4 });
+    });
+
+    const vol = mkPill(volX, volW);
+    const refreshVol = () => vol.text.setText(`VOL: ${volume().toUpperCase()}`).setColor('#ffd166');
+    refreshVol();
+    vol.box.on('pointerdown', () => {
+      settings.cycleVolume(kind === 'music' ? 'musicVolume' : 'sfxVolume');
+      applyAudioSettings();
+      refreshVol();
+      playSfx(this, kind === 'music' ? 'click' : 'coin', { volume: 0.4 });
     });
   }
 
