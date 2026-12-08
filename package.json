@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "validate": "tsx scripts/validate-levels.ts",
+    "audio": "tsx scripts/generate-audio.ts",
     "check": "tsx scripts/verify-submission.ts",
     "format": "prettier --write ."
   },

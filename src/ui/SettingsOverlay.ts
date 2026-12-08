@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { applyAudioSettings } from '@/core/audio';
 import { settings } from '@/systems/Settings';
 
 /**
@@ -58,6 +59,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
 
     music.box.on('pointerdown', () => {
       settings.toggleMusic();
+      applyAudioSettings();
       music.refresh();
     });
     sfx.box.on('pointerdown', () => {

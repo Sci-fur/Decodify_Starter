@@ -43,6 +43,22 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
+    // Generated in scripts/generate-audio.ts (`npm run audio`). All optional:
+    // playback is guarded by cache.audio.exists, so a missing file is silent.
+    const audio: Array<[string, string]> = [
+      ['jump', 'audio/jump.wav'],
+      ['coin', 'audio/coin.wav'],
+      ['stomp', 'audio/stomp.wav'],
+      ['spring', 'audio/spring.wav'],
+      ['hurt', 'audio/hurt.wav'],
+      ['death', 'audio/death.wav'],
+      ['win', 'audio/win.wav'],
+      ['click', 'audio/click.wav'],
+      ['talk', 'audio/talk.wav'],
+      ['music', 'audio/music.wav'],
+    ];
+    for (const [key, url] of audio) this.load.audio(key, url);
+
     // Ready-made examples live in public/assets/demo-*.png. Uncomment to try
     // them before drawing your own (see docs/CHARACTERS.md).
     // this.load.spritesheet('demo-hero', 'assets/demo-hero.png', {

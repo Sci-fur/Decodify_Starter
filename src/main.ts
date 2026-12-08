@@ -17,9 +17,6 @@ const config: Phaser.Types.Core.GameConfig = {
   width: GAME.WIDTH,
   height: GAME.HEIGHT,
   backgroundColor: '#0d1117',
-  // No audio assets ship yet (challenge 11) — skip the AudioContext entirely
-  // so browsers don't warn about it being blocked before the first gesture.
-  audio: { noAudio: true },
   pixelArt: true,
   roundPixels: true,
   scale: {
