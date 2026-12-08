@@ -5,6 +5,7 @@ import { TEX } from '@/core/textures';
 import { WORLDS, type World } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
+import { SettingsOverlay } from '@/ui/SettingsOverlay';
 import type { LevelDef } from '@/types';
 
 interface MapEntry {
@@ -834,5 +835,20 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud);
+
+    // Settings gear, top-right — opens the options overlay (volume etc.).
+    const gear = this.add
+      .text(GAME.WIDTH - 24, 34, '⚙', {
+        fontFamily: GAME.FONT,
+        fontSize: '30px',
+        color: '#e9d8ae',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud)
+      .setInteractive({ useHandCursor: true });
+    gear.on('pointerover', () => gear.setColor('#ffd166'));
+    gear.on('pointerout', () => gear.setColor('#e9d8ae'));
+    gear.on('pointerdown', () => new SettingsOverlay(this, () => undefined));
   }
 }

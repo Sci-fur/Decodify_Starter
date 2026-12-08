@@ -1,19 +1,21 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
-import { applyAudioSettings } from '@/core/audio';
+import { applyAudioSettings, playSfx } from '@/core/audio';
 import { HERO_NAMES, settings } from '@/systems/Settings';
 
 /**
- * Modal settings panel: Music / SFX toggles, persisted via Settings.
- * Open it from the title screen's sun-gear (or anywhere with
- * `new SettingsOverlay(scene, onClose)`).
+ * Modal settings panel: Music / SFX toggles + volume levels,
+ * environment and hero pickers — all persisted via Settings.
+ * Open it from the title screen's sun-gear or the map's ⚙ button
+ * (or anywhere with `new SettingsOverlay(scene, onClose)`).
  */
 export class SettingsOverlay extends Phaser.GameObjects.Container {
   constructor(scene: Phaser.Scene, onClose?: () => void) {
     super(scene, GAME.WIDTH / 2, GAME.HEIGHT / 2);
 
     const w = 380;
-    const h = 400;
+    const h = 510;
+    const left = -w / 2 + 40;
 
     const dim = scene.add
       .rectangle(-GAME.WIDTH / 2, -GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.66)
@@ -31,89 +33,101 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       })
       .setOrigin(0.5);
 
-    // Grid layout: labels at x=-150, toggle boxes all in one column at x=40,
-    // rows evenly spaced every 60 px.
-    const LABEL_X = -w / 2 + 40;
-    const BOX_X = -w / 2 + 230;
-    const BOX_W = 96;
-    const ROWS = [-90, -30, 30, 90];
+    const parts: Phaser.GameObjects.GameObject[] = [dim, panel, title];
+    let y = -h / 2 + 92;
+    const rowGap = 62;
 
-    const music = this.makeToggle(scene, LABEL_X, BOX_X, ROWS[0], 'Music', () => settings.music);
-    const sfx = this.makeToggle(scene, LABEL_X, BOX_X, ROWS[1], 'Sound FX', () => settings.sfx);
-
-    const envName = scene.add
-      .text(LABEL_X, ROWS[2], 'Environment', {
-        fontFamily: GAME.FONT,
-        fontSize: '19px',
-        color: '#eaf3ff',
-      });
-    const envBox = scene.add
-      .rectangle(BOX_X, ROWS[2], BOX_W, 30, 0x22304a)
-      .setStrokeStyle(2, 0x9fb4cc, 0.5)
-      .setInteractive({ useHandCursor: true });
-    const envLabel = scene.add
-      .text(BOX_X, ROWS[2], settings.environment.toUpperCase(), {
-        fontFamily: GAME.MONO,
-        fontSize: '13px',
-        color: '#ffd166',
-      })
-      .setOrigin(0.5);
-    envBox.on('pointerdown', () => {
-      settings.cycleEnvironment();
-      envLabel.setText(settings.environment.toUpperCase());
-    });
-    this.addPressFeedback(envBox);
-
-    const heroName = scene.add
-      .text(LABEL_X, ROWS[3], 'Hero', {
-        fontFamily: GAME.FONT,
-        fontSize: '19px',
-        color: '#eaf3ff',
-      });
-    const heroBox = scene.add
-      .rectangle(BOX_X, ROWS[3], BOX_W, 30, 0x22304a)
-      .setStrokeStyle(2, 0x9fb4cc, 0.5)
-      .setInteractive({ useHandCursor: true });
-    const heroLabel = scene.add
-      .text(BOX_X, ROWS[3], HERO_NAMES[settings.hero] ?? 'Explorer', {
-        fontFamily: GAME.MONO,
-        fontSize: '13px',
-        color: '#7ef2d0',
-      })
-      .setOrigin(0.5);
-    heroBox.on('pointerdown', () => {
-      settings.cycleHero();
-      heroLabel.setText(HERO_NAMES[settings.hero] ?? 'Explorer');
-    });
-    this.addPressFeedback(heroBox);
-
+    // --- audio rows -------------------------------------------------------
+    const music = this.makeToggle(scene, left, y, 'Music', () => settings.music);
     music.box.on('pointerdown', () => {
       settings.toggleMusic();
       applyAudioSettings();
       music.refresh();
+      playSfx(scene, 'click', { volume: 0.4 });
     });
+    parts.push(...music.parts);
+    y += rowGap;
+
+    const musicVol = this.makeCycle(
+      scene,
+      left,
+      y,
+      'Music Vol',
+      () => settings.musicVolume.toUpperCase(),
+      () => {
+        settings.cycleVolume('musicVolume');
+        applyAudioSettings();
+        musicVol.refresh();
+        playSfx(scene, 'click', { volume: 0.4 });
+      },
+    );
+    parts.push(...musicVol.parts);
+    y += rowGap;
+
+    const sfx = this.makeToggle(scene, left, y, 'Sound FX', () => settings.sfx);
     sfx.box.on('pointerdown', () => {
       settings.toggleSfx();
       sfx.refresh();
+      playSfx(scene, 'click', { volume: 0.4 });
     });
+    parts.push(...sfx.parts);
+    y += rowGap;
 
-    // Close as a proper bottom button, clear of the last row (y=90 + 15 = 105).
-    const closeY = h / 2 - 40;
-    const closeBox = scene.add
-      .rectangle(0, closeY, 120, 30, 0x22304a)
-      .setStrokeStyle(2, 0x9fb4cc, 0.5)
-      .setInteractive({ useHandCursor: true });
+    const sfxVol = this.makeCycle(
+      scene,
+      left,
+      y,
+      'SFX Vol',
+      () => settings.sfxVolume.toUpperCase(),
+      () => {
+        settings.cycleVolume('sfxVolume');
+        sfxVol.refresh();
+        playSfx(scene, 'coin', { volume: 0.4 });
+      },
+    );
+    parts.push(...sfxVol.parts);
+    y += rowGap;
+
+    // --- world rows -------------------------------------------------------
+    const env = this.makeCycle(
+      scene,
+      left,
+      y,
+      'Environment',
+      () => settings.environment.toUpperCase(),
+      () => {
+        settings.cycleEnvironment();
+        env.refresh();
+      },
+    );
+    parts.push(...env.parts);
+    y += rowGap;
+
+    const hero = this.makeCycle(
+      scene,
+      left,
+      y,
+      'Hero',
+      () => HERO_NAMES[settings.hero] ?? 'Explorer',
+      () => {
+        settings.cycleHero();
+        hero.refresh();
+      },
+    );
+    parts.push(...hero.parts);
+
     const closeBtn = scene.add
-      .text(0, closeY, 'Close  (ESC)', {
+      .text(0, h / 2 - 32, 'Close  (ESC)', {
         fontFamily: GAME.MONO,
         fontSize: '14px',
         color: '#9fb4cc',
       })
-      .setOrigin(0.5);
-    closeBox.on('pointerdown', () => this.close(onClose));
-    this.addPressFeedback(closeBox);
+      .setOrigin(0.5)
+      .setInteractive({ useHandCursor: true });
+    closeBtn.on('pointerdown', () => this.close(onClose));
+    parts.push(closeBtn);
 
-    this.add([dim, panel, title, ...music.parts, ...sfx.parts, envName, envBox, envLabel, heroName, heroBox, heroLabel, closeBox, closeBtn]);
+    this.add(parts);
     this.setDepth(DEPTH.overlay + 10);
     scene.add.existing(this);
 
@@ -122,8 +136,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
 
   private makeToggle(
     scene: Phaser.Scene,
-    labelX: number,
-    boxX: number,
+    x: number,
     y: number,
     name: string,
     read: () => boolean,
@@ -132,20 +145,19 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
     box: Phaser.GameObjects.Rectangle;
     refresh: () => void;
   } {
-    const nameText = scene.add.text(labelX, y, name, {
+    const nameText = scene.add.text(x, y, name, {
       fontFamily: GAME.FONT,
       fontSize: '19px',
       color: '#eaf3ff',
     });
 
     const box = scene.add
-      .rectangle(boxX, y, 96, 30, 0x22304a)
+      .rectangle(x + 210, y, 96, 30, 0x22304a)
       .setStrokeStyle(2, 0x9fb4cc, 0.5)
       .setInteractive({ useHandCursor: true });
-    this.addPressFeedback(box);
 
     const label = scene.add
-      .text(boxX, y, '', {
+      .text(x + 210, y, '', {
         fontFamily: GAME.MONO,
         fontSize: '14px',
       })
@@ -160,23 +172,44 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
     return { parts: [nameText, box, label], box, refresh };
   }
 
-  /** Hover glow + click squash on any interactive box. */
-  private addPressFeedback(box: Phaser.GameObjects.Rectangle): void {
-    const scene = box.scene;
-    box.on('pointerover', () => {
-      box.setFillStyle(0x2e3d55);
-      scene.tweens.killTweensOf(box);
-      scene.tweens.add({ targets: box, scale: 1.05, duration: 120, ease: 'Sine.easeOut' });
+  /** A click-to-cycle row (volume levels, environment, hero, …). */
+  private makeCycle(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    name: string,
+    read: () => string,
+    onPick: () => void,
+  ): {
+    parts: Phaser.GameObjects.GameObject[];
+    box: Phaser.GameObjects.Rectangle;
+    refresh: () => void;
+  } {
+    const nameText = scene.add.text(x, y, name, {
+      fontFamily: GAME.FONT,
+      fontSize: '19px',
+      color: '#eaf3ff',
     });
-    box.on('pointerout', () => {
-      box.setFillStyle(0x22304a);
-      scene.tweens.killTweensOf(box);
-      scene.tweens.add({ targets: box, scale: 1, duration: 120, ease: 'Sine.easeOut' });
-    });
-    box.on('pointerdown', () => {
-      scene.tweens.killTweensOf(box);
-      scene.tweens.add({ targets: box, scale: 0.92, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
-    });
+
+    const box = scene.add
+      .rectangle(x + 210, y, 110, 30, 0x22304a)
+      .setStrokeStyle(2, 0x9fb4cc, 0.5)
+      .setInteractive({ useHandCursor: true });
+
+    const label = scene.add
+      .text(x + 210, y, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+
+    const refresh = () => label.setText(read());
+    refresh();
+
+    box.on('pointerdown', onPick);
+
+    return { parts: [nameText, box, label], box, refresh };
   }
 
   private close(onClose?: () => void): void {
