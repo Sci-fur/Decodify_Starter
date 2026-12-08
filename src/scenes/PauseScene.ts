@@ -91,17 +91,22 @@ export class PauseScene extends Phaser.Scene {
       return b;
     };
 
-    mk(232, 'Resume', { primary: true, onClick: () => this.resume() });
-    mk(292, 'Restart level', { onClick: () => this.restart() });
-    mk(352, 'Quit to level select', { onClick: () => this.quit() });
-    mk(412, 'Home (title)', { onClick: () => this.goHome() });
+    mk(228, 'Resume', { primary: true, onClick: () => this.resume() });
+    mk(284, 'Restart level', { onClick: () => this.restart() });
+    mk(340, 'Quit to level select', { onClick: () => this.quit() });
+    mk(396, 'Home (title)', { onClick: () => this.goHome() });
 
-    // Audio toggles — same persisted settings as the title-screen overlay.
-    this.addAudioToggle(460, 'Music', () => settings.music, () => {
+    // Divider separating navigation from audio controls.
+    this.add
+      .rectangle(GAME.WIDTH / 2, 432, 280, 1, 0xd8b36a, 0.4)
+      .setDepth(DEPTH.overlay);
+
+    // Audio toggles — same width as the menu Buttons, same persisted settings.
+    this.addAudioToggle(456, 'Music', () => settings.music, () => {
       settings.toggleMusic();
       applyAudioSettings();
     });
-    this.addAudioToggle(502, 'Sound FX', () => settings.sfx, () => {
+    this.addAudioToggle(494, 'Sound FX', () => settings.sfx, () => {
       settings.toggleSfx();
       applyAudioSettings();
     });
@@ -134,9 +139,9 @@ export class PauseScene extends Phaser.Scene {
     read: () => boolean,
     onToggle: () => void,
   ): void {
-    const w = 220;
+    const w = 240;
     const box = this.add
-      .rectangle(GAME.WIDTH / 2, y, w, 34, 0x22304a, 0.9)
+      .rectangle(GAME.WIDTH / 2, y, w, 30, 0x22304a, 0.9)
       .setStrokeStyle(1, 0x9fb4cc, 0.5)
       .setDepth(DEPTH.overlay)
       .setInteractive({ useHandCursor: true });
