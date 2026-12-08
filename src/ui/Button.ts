@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME } from '@/config/game';
+import { playSfx } from '@/core/audio';
 
 export interface ButtonOptions {
   width?: number;
@@ -53,6 +54,7 @@ export class Button extends Phaser.GameObjects.Container {
       this.scene.tweens.add({ targets: this, scale: 1, duration: 120, ease: 'Sine.easeOut' });
     });
     this.on('pointerdown', () => {
+      playSfx(this.scene, 'click', { volume: 0.4 });
       this.bg.setFillStyle(this.normal);
       this.scene.tweens.killTweensOf(this);
       this.scene.tweens.add({

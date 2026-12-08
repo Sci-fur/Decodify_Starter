@@ -4,6 +4,7 @@ import { TUNING } from '@/config/physics';
 import { environmentTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
+import { playSfx, startMusic } from '@/core/audio';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import type { Coin } from '@/entities/Coin';
@@ -114,6 +115,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.bindKeys();
+    this.bindAudio();
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
@@ -212,11 +214,20 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** Browsers need a user gesture before audio plays — start music on the first one. */
+  private bindAudio(): void {
+    const begin = () => startMusic(this);
+    this.input.keyboard?.once('keydown', begin);
+    this.input.once('pointerdown', begin);
+    begin();
+  }
+
   /* ------------------------------------------------------- interaction */
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    playSfx(this, 'coin', { detune: Math.random() * 160 - 80 });
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -229,6 +240,7 @@ export class GameScene extends Phaser.Scene {
     if (stomping) {
       enemy.kill();
       player.bounce();
+      playSfx(this, 'stomp');
       gameState.addScore(enemy.points);
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
@@ -287,6 +299,7 @@ export class GameScene extends Phaser.Scene {
 
   private dialogueNext(): void {
     if (!this.activeNpc) return;
+    playSfx(this, 'talk', { volume: 0.4 });
     this.dialogueIndex += 1;
     if (this.dialogueIndex >= this.activeNpc.lineCount) {
       this.closeDialogue();
@@ -433,6 +446,7 @@ export class GameScene extends Phaser.Scene {
       score: gameState.score,
       lives: gameState.lives,
     });
+    playSfx(this, 'win');
 
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
