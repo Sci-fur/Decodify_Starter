@@ -181,83 +181,73 @@ function shift(part: Float32Array, seconds: number, sr = SR_SFX): Float32Array {
 /* --------------------------------------------------------------- music */
 
 /**
- * 4-bar chiptune loop in C major (I–V–vi–IV), 100 BPM.
- * Rendered at 11025 Hz mono — small file, crunchy square-wave lead.
+ * 4-bar soft pad loop in C major (I–V–vi–IV), 80 BPM.
+ * Slow-attack sine/triangle chords, a gentle bass, and a sparse music-box
+ * lead — no percussion. Rendered at 11025 Hz mono, normalized quietly.
  */
 function music(): Float32Array {
   const sr = SR_MUSIC;
-  const bpm = 100;
+  const bpm = 80;
   const beat = 60 / bpm;
   const bars = 4;
   const total = beat * 4 * bars;
   const out = new Float32Array(Math.floor(total * sr));
 
-  // [bar] -> bass root (midi) and chord tones for the lead register
-  const prog: Array<{ root: number; fifth: number }> = [
-    { root: 48, fifth: 55 }, // C
-    { root: 43, fifth: 50 }, // G
-    { root: 45, fifth: 52 }, // Am
-    { root: 41, fifth: 48 }, // F
+  // Sustained chord tones per bar (midi).
+  const chords: number[][] = [
+    [60, 64, 67], // C
+    [55, 59, 62], // G
+    [57, 60, 64], // Am
+    [53, 57, 60], // F
   ];
+  const bassRoots = [48, 43, 45, 41];
+  // One long lead note per bar.
+  const lead: number[] = [76, 74, 72, 69];
 
-  // Lead melody: [bar][beatOffset, midiNote, beats]
-  const lead: Array<[number, number, number]>[] = [
-    [
-      [0, 76, 0.5], [0.5, 79, 0.5], [1, 84, 1], [2, 83, 0.5], [2.5, 79, 0.5], [3, 76, 1],
-    ],
-    [
-      [0, 71, 0.5], [0.5, 74, 0.5], [1, 79, 1], [2, 81, 0.5], [2.5, 79, 0.5], [3, 74, 1],
-    ],
-    [
-      [0, 69, 0.5], [0.5, 72, 0.5], [1, 76, 1], [2, 81, 0.5], [2.5, 79, 0.5], [3, 77, 1],
-    ],
-    [
-      [0, 65, 0.5], [0.5, 69, 0.5], [1, 72, 1], [2, 77, 0.5], [2.5, 76, 0.5], [3, 74, 1],
-    ],
-  ];
-
-  const note = (midiNote: number, start: number, dur: number, kind: 'square' | 'triangle', gain: number) => {
+  const padNote = (m: number, start: number, dur: number, gain: number) => {
     const n = Math.floor(dur * sr);
     const part = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const t = i / sr;
-      const p = i / n;
-      // percussive envelope: fast attack, hold, quick release at note end
-      const a = Math.min(1, t / 0.008);
-      const r = Math.min(1, (dur - t) / 0.03);
-      part[i] = osc(kind, midi(midiNote), t) * a * Math.min(1, r) * gain;
+      const attack = Math.min(1, t / 0.5);
+      const release = Math.min(1, (dur - t) / 0.6);
+      part[i] = (osc('sine', midi(m), t) * 0.7 + osc('triangle', midi(m), t) * 0.3) * attack * release * gain;
+    }
+    place(out, start, part, 1, sr);
+  };
+
+  const note = (m: number, start: number, dur: number, kind: 'sine' | 'triangle', gain: number) => {
+    const n = Math.floor(dur * sr);
+    const part = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      const a = Math.min(1, t / 0.02);
+      const r = Math.min(1, (dur - t) / 0.15);
+      part[i] = osc(kind, midi(m), t) * a * Math.min(1, r) * gain;
     }
     place(out, start, part, 1, sr);
   };
 
   for (let bar = 0; bar < bars; bar++) {
     const barStart = bar * 4 * beat;
-    const chord = prog[bar];
-    // Bass: root on beat 0, fifth on beat 2 (each ~1.8 beats).
-    note(chord.root, barStart, beat * 1.8, 'triangle', 0.5);
-    note(chord.fifth, barStart + beat * 2, beat * 1.8, 'triangle', 0.45);
-    // Lead melody.
-    for (const [off, m, d] of lead[bar]) {
-      note(m, barStart + off * beat, d * beat * 0.92, 'square', 0.16);
-    }
-    // Hats: tiny noise tick on the offbeats.
-    for (const off of [0.5, 1.5, 2.5, 3.5]) {
-      const n = Math.floor(0.03 * sr);
-      const part = new Float32Array(n);
-      for (let i = 0; i < n; i++) part[i] = noise() * Math.exp(-(i / sr) * 120) * 0.05;
-      place(out, barStart + off * beat, part, 1, sr);
-    }
+    // Pad: whole-bar chord.
+    for (const m of chords[bar]) padNote(m, barStart, 4 * beat, 0.09);
+    // Bass: soft root on beat 0, fifth on beat 2.
+    note(bassRoots[bar], barStart, beat * 3.4, 'sine', 0.3);
+    note(bassRoots[bar] + 7, barStart + beat * 2, beat * 1.8, 'sine', 0.22);
+    // Sparse lead: one long music-box note per bar.
+    note(lead[bar], barStart + beat * 0.5, beat * 3, 'sine', 0.16);
   }
 
   // Gentle fades at the loop seam so the wrap doesn't click.
-  const fade = Math.floor(0.015 * sr);
+  const fade = Math.floor(0.05 * sr);
   for (let i = 0; i < fade; i++) {
     const g = i / fade;
     out[i] *= g;
     out[out.length - 1 - i] *= g;
   }
 
-  return normalize(out, 0.7);
+  return normalize(out, 0.45);
 }
 
 /* ---------------------------------------------------------------- main */
