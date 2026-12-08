@@ -31,22 +31,28 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       })
       .setOrigin(0.5);
 
-    const music = this.makeToggle(scene, -w / 2 + 40, -40, 'Music', () => settings.music);
-    const sfx = this.makeToggle(scene, -w / 2 + 40, 30, 'Sound FX', () => settings.sfx);
+    // Grid layout: labels at x=-150, toggle boxes all in one column at x=40,
+    // rows evenly spaced every 60 px.
+    const LABEL_X = -w / 2 + 40;
+    const BOX_X = -w / 2 + 230;
+    const BOX_W = 96;
+    const ROWS = [-90, -30, 30, 90];
+
+    const music = this.makeToggle(scene, LABEL_X, BOX_X, ROWS[0], 'Music', () => settings.music);
+    const sfx = this.makeToggle(scene, LABEL_X, BOX_X, ROWS[1], 'Sound FX', () => settings.sfx);
 
     const envName = scene.add
-      .text(-w / 2 + 40, 100, 'Environment', {
+      .text(LABEL_X, ROWS[2], 'Environment', {
         fontFamily: GAME.FONT,
         fontSize: '19px',
         color: '#eaf3ff',
       });
-    // Align with the toggle boxes above: names at left, boxes in one column.
     const envBox = scene.add
-      .rectangle(-w / 2 + 230, 100, 96, 30, 0x22304a)
+      .rectangle(BOX_X, ROWS[2], BOX_W, 30, 0x22304a)
       .setStrokeStyle(2, 0x9fb4cc, 0.5)
       .setInteractive({ useHandCursor: true });
     const envLabel = scene.add
-      .text(-w / 2 + 230, 100, settings.environment.toUpperCase(), {
+      .text(BOX_X, ROWS[2], settings.environment.toUpperCase(), {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#ffd166',
@@ -56,19 +62,20 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       settings.cycleEnvironment();
       envLabel.setText(settings.environment.toUpperCase());
     });
+    this.addPressFeedback(envBox);
 
     const heroName = scene.add
-      .text(-w / 2 + 40, 148, 'Hero', {
+      .text(LABEL_X, ROWS[3], 'Hero', {
         fontFamily: GAME.FONT,
         fontSize: '19px',
         color: '#eaf3ff',
       });
     const heroBox = scene.add
-      .rectangle(w / 2 - 30, 148, 110, 30, 0x22304a)
+      .rectangle(BOX_X, ROWS[3], BOX_W, 30, 0x22304a)
       .setStrokeStyle(2, 0x9fb4cc, 0.5)
       .setInteractive({ useHandCursor: true });
     const heroLabel = scene.add
-      .text(w / 2 - 30, 148, HERO_NAMES[settings.hero] ?? 'Explorer', {
+      .text(BOX_X, ROWS[3], HERO_NAMES[settings.hero] ?? 'Explorer', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#7ef2d0',
@@ -78,6 +85,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       settings.cycleHero();
       heroLabel.setText(HERO_NAMES[settings.hero] ?? 'Explorer');
     });
+    this.addPressFeedback(heroBox);
 
     music.box.on('pointerdown', () => {
       settings.toggleMusic();
@@ -89,17 +97,23 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       sfx.refresh();
     });
 
+    // Close as a proper bottom button, clear of the last row (y=90 + 15 = 105).
+    const closeY = h / 2 - 40;
+    const closeBox = scene.add
+      .rectangle(0, closeY, 120, 30, 0x22304a)
+      .setStrokeStyle(2, 0x9fb4cc, 0.5)
+      .setInteractive({ useHandCursor: true });
     const closeBtn = scene.add
-      .text(0, h / 2 - 34, 'Close  (ESC)', {
+      .text(0, closeY, 'Close  (ESC)', {
         fontFamily: GAME.MONO,
         fontSize: '14px',
         color: '#9fb4cc',
       })
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
-    closeBtn.on('pointerdown', () => this.close(onClose));
+      .setOrigin(0.5);
+    closeBox.on('pointerdown', () => this.close(onClose));
+    this.addPressFeedback(closeBox);
 
-    this.add([dim, panel, title, ...music.parts, ...sfx.parts, envName, envBox, envLabel, heroName, heroBox, heroLabel, closeBtn]);
+    this.add([dim, panel, title, ...music.parts, ...sfx.parts, envName, envBox, envLabel, heroName, heroBox, heroLabel, closeBox, closeBtn]);
     this.setDepth(DEPTH.overlay + 10);
     scene.add.existing(this);
 
@@ -108,7 +122,8 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
 
   private makeToggle(
     scene: Phaser.Scene,
-    x: number,
+    labelX: number,
+    boxX: number,
     y: number,
     name: string,
     read: () => boolean,
@@ -117,19 +132,20 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
     box: Phaser.GameObjects.Rectangle;
     refresh: () => void;
   } {
-    const nameText = scene.add.text(x, y, name, {
+    const nameText = scene.add.text(labelX, y, name, {
       fontFamily: GAME.FONT,
       fontSize: '19px',
       color: '#eaf3ff',
     });
 
     const box = scene.add
-      .rectangle(x + 190, y, 96, 30, 0x22304a)
+      .rectangle(boxX, y, 96, 30, 0x22304a)
       .setStrokeStyle(2, 0x9fb4cc, 0.5)
       .setInteractive({ useHandCursor: true });
+    this.addPressFeedback(box);
 
     const label = scene.add
-      .text(x + 190, y, '', {
+      .text(boxX, y, '', {
         fontFamily: GAME.MONO,
         fontSize: '14px',
       })
@@ -142,6 +158,25 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
     refresh();
 
     return { parts: [nameText, box, label], box, refresh };
+  }
+
+  /** Hover glow + click squash on any interactive box. */
+  private addPressFeedback(box: Phaser.GameObjects.Rectangle): void {
+    const scene = box.scene;
+    box.on('pointerover', () => {
+      box.setFillStyle(0x2e3d55);
+      scene.tweens.killTweensOf(box);
+      scene.tweens.add({ targets: box, scale: 1.05, duration: 120, ease: 'Sine.easeOut' });
+    });
+    box.on('pointerout', () => {
+      box.setFillStyle(0x22304a);
+      scene.tweens.killTweensOf(box);
+      scene.tweens.add({ targets: box, scale: 1, duration: 120, ease: 'Sine.easeOut' });
+    });
+    box.on('pointerdown', () => {
+      scene.tweens.killTweensOf(box);
+      scene.tweens.add({ targets: box, scale: 0.92, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
+    });
   }
 
   private close(onClose?: () => void): void {
