@@ -40,7 +40,14 @@ export class Button extends Phaser.GameObjects.Container {
 
     this.add([this.bg, this.labelText]);
     this.setSize(width, height);
-    this.setInteractive({ useHandCursor: true });
+    // Explicit hit area: Containers don't always infer one, and a missing
+    // hitAreaCallback crashes Phaser's input manager.
+    this.setInteractive(
+      new Phaser.Geom.Rectangle(-width / 2, -height / 2, width, height),
+      Phaser.Geom.Rectangle.Contains,
+      false,
+    );
+    if (this.input) this.input.cursor = 'pointer';
 
     this.on('pointerover', () => {
       this.bg.setFillStyle(this.hover);

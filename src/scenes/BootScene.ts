@@ -140,11 +140,12 @@ export class TitleScene extends Phaser.Scene {
     this.buildJourneyCard();
 
     // --- sun-gear settings button (top-right) -----------------------------
-    const gear = this.drawSunGear(884, 44);
-    gear.setInteractive({ useHandCursor: true });
-    gear.on('pointerover', () => gear.setScale(1.12));
-    gear.on('pointerout', () => gear.setScale(1));
-    gear.on('pointerdown', () => {
+    // Graphics has no usable hit area — an invisible Zone carries the input.
+    this.drawSunGear(884, 44);
+    const gearZone = this.add.zone(884, 44, 52, 52).setInteractive({ useHandCursor: true });
+    gearZone.on('pointerover', () => gearZone.setScale(1.12));
+    gearZone.on('pointerout', () => gearZone.setScale(1));
+    gearZone.on('pointerdown', () => {
       new SettingsOverlay(this, () => undefined);
     });
 
@@ -286,7 +287,8 @@ export class TitleScene extends Phaser.Scene {
 
     card.add([frame, label, sub, g, play]);
     card.setSize(w, h);
-    card.setInteractive({ useHandCursor: true });
+    card.setInteractive(new Phaser.Geom.Rectangle(-w / 2, -h / 2, w, h), Phaser.Geom.Rectangle.Contains, false);
+    if (card.input) card.input.cursor = 'pointer';
     card.on('pointerover', () => {
       frame.setStrokeStyle(3, 0xffd166, 0.95);
       this.tweens.killTweensOf(card);
