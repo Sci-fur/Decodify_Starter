@@ -101,12 +101,13 @@ export class PauseScene extends Phaser.Scene {
       .rectangle(GAME.WIDTH / 2, 432, 280, 1, 0xd8b36a, 0.4)
       .setDepth(DEPTH.overlay);
 
-    // Audio toggles — same width as the menu Buttons, same persisted settings.
-    this.addAudioToggle(456, 'Music', () => settings.music, () => {
+    // Audio toggles — circular icon buttons in one row under Home.
+    const rowY = 468;
+    this.addAudioIcon(GAME.WIDTH / 2 - 64, rowY, 'music', 'Music', () => settings.music, () => {
       settings.toggleMusic();
       applyAudioSettings();
     });
-    this.addAudioToggle(494, 'Sound FX', () => settings.sfx, () => {
+    this.addAudioIcon(GAME.WIDTH / 2 + 64, rowY, 'sfx', 'Sound', () => settings.sfx, () => {
       settings.toggleSfx();
       applyAudioSettings();
     });
@@ -132,41 +133,96 @@ export class PauseScene extends Phaser.Scene {
     once('keydown-Q', () => this.quit());
   }
 
-  /** Small ON/OFF pill wired to the persisted audio settings. */
-  private addAudioToggle(
+  /** Circular icon toggle matching the menu Button palette. */
+  private addAudioIcon(
+    x: number,
     y: number,
+    kind: 'music' | 'sfx',
     label: string,
     read: () => boolean,
     onToggle: () => void,
   ): void {
-    const w = 240;
-    const box = this.add
-      .rectangle(GAME.WIDTH / 2, y, w, 30, 0x22304a, 0.9)
-      .setStrokeStyle(1, 0x9fb4cc, 0.5)
-      .setDepth(DEPTH.overlay)
-      .setInteractive({ useHandCursor: true });
-    const text = this.add
-      .text(GAME.WIDTH / 2, y, '', {
-        fontFamily: GAME.MONO,
-        fontSize: '14px',
-        color: '#dbe7ff',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+    const NORMAL = 0x2b3442;
+    const HOVER = 0x3a465a;
+    const ON_COLOR = kind === 'music' ? 0xffd166 : 0x7ef2d0;
+    const OFF_COLOR = 0x5a6472;
 
-    const refresh = () => {
-      const on = read();
-      text.setText(`${label}:  ${on ? 'ON' : 'OFF'}`).setColor(on ? '#7ef2d0' : '#c98a8a');
+    const c = this.add.container(x, y).setDepth(DEPTH.overlay);
+    const bg = this.add.circle(0, 0, 26, NORMAL).setStrokeStyle(2, 0x9fb4cc, 0.5);
+    const icon = this.add.graphics();
+    const nameTag = this.add
+      .text(0, 38, label, {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#9fb4cc',
+      })
+      .setOrigin(0.5);
+    c.add([bg, icon, nameTag]);
+    c.setSize(52, 52);
+    c.setInteractive({
+      hitArea: new Phaser.Geom.Circle(0, 0, 26),
+      hitAreaCallback: Phaser.Geom.Circle.Contains,
+      useHandCursor: true,
+    });
+
+    const drawIcon = (on: boolean) => {
+      icon.clear();
+      const col = on ? ON_COLOR : OFF_COLOR;
+      icon.lineStyle(2.5, col, 1);
+      icon.fillStyle(col, 1);
+      if (kind === 'music') {
+        // Eighth note: note head + stem + flag.
+        icon.fillEllipse(-6, 8, 12, 9);
+        icon.fillRect(-1.5, -10, 3, 18);
+        icon.fillTriangle(-1.5, -10, 10, -6, -1.5, -2);
+        if (!on) this.drawSlash(icon);
+      } else {
+        // Speaker cone + sound waves (ON) or an X (OFF).
+        icon.fillPoints(
+          [new Phaser.Geom.Point(-12, -4), new Phaser.Geom.Point(-4, -8), new Phaser.Geom.Point(-4, 8), new Phaser.Geom.Point(-12, 4)],
+          true,
+        );
+        icon.fillRect(-4, -8, 4, 16);
+        if (on) {
+          icon.lineStyle(2.5, col, 0.9);
+          icon.beginPath();
+          icon.arc(4, 0, 9, -0.9, 0.9);
+          icon.strokePath();
+          icon.beginPath();
+          icon.arc(4, 0, 15, -0.8, 0.8);
+          icon.strokePath();
+        } else {
+          this.drawSlash(icon);
+        }
+      }
     };
+
+    const refresh = () => drawIcon(read());
     refresh();
 
-    box.on('pointerover', () => box.setFillStyle(0x2e3d55));
-    box.on('pointerout', () => box.setFillStyle(0x22304a));
-    box.on('pointerdown', () => {
+    c.on('pointerover', () => {
+      bg.setFillStyle(HOVER);
+      this.tweens.killTweensOf(c);
+      this.tweens.add({ targets: c, scale: 1.08, duration: 120, ease: 'Sine.easeOut' });
+    });
+    c.on('pointerout', () => {
+      bg.setFillStyle(NORMAL);
+      this.tweens.killTweensOf(c);
+      this.tweens.add({ targets: c, scale: 1, duration: 120, ease: 'Sine.easeOut' });
+    });
+    c.on('pointerdown', () => {
+      this.tweens.killTweensOf(c);
+      this.tweens.add({ targets: c, scale: 0.9, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
       onToggle();
       refresh();
       playSfx(this, 'click', { volume: 0.4 });
     });
+  }
+
+  /** Diagonal slash across the icon for the OFF state. */
+  private drawSlash(icon: Phaser.GameObjects.Graphics): void {
+    icon.lineStyle(3, 0x5a6472, 1);
+    icon.lineBetween(-14, 14, 14, -14);
   }
 
   private resume(): void {
