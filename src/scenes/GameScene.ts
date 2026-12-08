@@ -63,6 +63,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(data: GameSceneData): void {
+    // Scene instances are reused across restarts — drop stale UI refs.
+    this.dialogueBox = undefined;
+    this.activeNpc = null;
+    this.npcTouching = null;
+    this.dialogueIndex = 0;
+
     const levelId = data.levelId ?? gameState.currentLevelId;
     const def = getLevel(levelId);
     if (!def) {
@@ -304,15 +310,16 @@ export class GameScene extends Phaser.Scene {
   private renderDialogueLine(): void {
     const npc = this.activeNpc;
     if (!npc || !this.dialogueBox) return;
-    const nameText = this.dialogueBox.getByName('d-name') as Phaser.GameObjects.Text;
-    const lineText = this.dialogueBox.getByName('d-line') as Phaser.GameObjects.Text;
-    const counter = this.dialogueBox.getByName('d-counter') as Phaser.GameObjects.Text;
-    nameText.setText(npc.npcName.toUpperCase());
-    lineText.setText(npc.lineAt(this.dialogueIndex));
-    counter.setText(`${this.dialogueIndex + 1}/${npc.lineCount}`);
+    const nameText = this.dialogueBox.getByName('d-name');
+    const lineText = this.dialogueBox.getByName('d-line');
+    const counter = this.dialogueBox.getByName('d-counter');
+    if (!nameText || !lineText || !counter) return;
+    (nameText as Phaser.GameObjects.Text).setText(npc.npcName.toUpperCase());
+    (lineText as Phaser.GameObjects.Text).setText(npc.lineAt(this.dialogueIndex));
+    (counter as Phaser.GameObjects.Text).setText(`${this.dialogueIndex + 1}/${npc.lineCount}`);
     // Little pop on each line change.
     this.tweens.killTweensOf(lineText);
-    lineText.setScale(0.85);
+    (lineText as Phaser.GameObjects.Text).setScale(0.85);
     this.tweens.add({ targets: lineText, scale: 1, duration: 160, ease: 'Back.easeOut' });
   }
 
