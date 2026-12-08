@@ -148,13 +148,21 @@ export class LevelSelectScene extends Phaser.Scene {
     // Text can't live inside Graphics — staged here, added after `g`.
     const overlayTexts: Phaser.GameObjects.Text[] = [];
 
-    // Sea.
+    // Sea — one continuous chart sheet.
     g.fillStyle(0x14324e, 1);
     g.fillRect(0, 0, SEA_W, mapH);
+    g.fillStyle(0x1a4066, 0.5);
+    g.fillRect(0, 0, SEA_W, mapH / 2);
     for (let i = 0; i < 48; i++) {
       g.fillStyle(0x9fd0e8, 0.16);
       g.fillCircle((i * 173 + 40) % SEA_W, (i * 97 + 25) % mapH, 2.5);
     }
+    // Darker vignette so the sheet edge reads as a map border.
+    g.lineStyle(12, 0x0b1d33, 0.5);
+    g.strokeRect(6, 6, SEA_W - 12, mapH - 12);
+
+    // Compass rose in the top-right corner of the sea.
+    this.drawCompass(g, SEA_W - 92, MAP_TOP + 62, overlayTexts);
 
     // One island per world: sand rim, grass top, meadow tint, decor.
     WORLDS.forEach((world, wi) => {
@@ -171,6 +179,22 @@ export class LevelSelectScene extends Phaser.Scene {
         this.blobPoints(c.x - 60, c.y - 40, ISLAND_W / 2 - 170, ISLAND_H / 2 - 130, seed * 0.5),
         true,
       );
+
+      // Interior details: mountain peaks up top, a lake low on the shore.
+      const peak = (px: number, py: number, s: number) => {
+        g.fillStyle(0x7d8aa0, 1);
+        g.fillTriangle(px - s, py, px + s, py, px, py - s * 1.5);
+        g.fillStyle(0xf4f8ff, 1);
+        g.fillTriangle(px - s * 0.35, py - s * 0.95, px, py - s * 1.5, px + s * 0.35, py - s * 0.95);
+      };
+      peak(c.x - ISLAND_W * 0.32, c.y - ISLAND_H / 2 + 120, 34);
+      peak(c.x - ISLAND_W * 0.18, c.y - ISLAND_H / 2 + 132, 26);
+      peak(c.x + ISLAND_W * 0.34, c.y - ISLAND_H / 2 + 128, 30);
+
+      g.fillStyle(0x3f7fbf, 0.9);
+      g.fillEllipse(c.x + ISLAND_W * 0.22, c.y + ISLAND_H / 2 - 78, 150, 52);
+      g.fillStyle(0x9fd0e8, 0.5);
+      g.fillEllipse(c.x + ISLAND_W * 0.22 - 20, c.y + ISLAND_H / 2 - 92, 70, 18);
 
       // Dotted coastline.
       const shore = this.blobPoints(c.x, c.y, ISLAND_W / 2 + 12, ISLAND_H / 2 + 12, seed);
@@ -256,11 +280,62 @@ export class LevelSelectScene extends Phaser.Scene {
     this.entries.forEach((entry) => this.mapRoot.add(this.buildLandmark(entry)));
   }
 
-  /** A location pin for one level: pin head with level id, name, stars. */
+  /** Decorative compass rose for the sea chart. */
+  private drawCompass(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    overlayTexts: Phaser.GameObjects.Text[],
+  ): void {
+    g.fillStyle(0xe9d8ae, 0.92);
+    g.fillCircle(x, y, 30);
+    g.fillStyle(0xf7ecd0, 1);
+    g.fillCircle(x, y, 23);
+    g.lineStyle(2, 0x8a6a35, 0.9);
+    g.strokeCircle(x, y, 30);
+    g.lineStyle(1.5, 0x8a6a35, 0.7);
+    g.strokeCircle(x, y, 23);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.lineBetween(
+        x + Math.cos(a) * 23,
+        y + Math.sin(a) * 23,
+        x + Math.cos(a) * 30,
+        y + Math.sin(a) * 30,
+      );
+    }
+    g.fillStyle(0xb03a2e, 1);
+    g.fillTriangle(x, y - 19, x - 5, y, x + 5, y);
+    g.fillStyle(0x2e4a7a, 1);
+    g.fillTriangle(x, y + 19, x - 5, y, x + 5, y);
+    overlayTexts.push(
+      this.add
+        .text(x, y - 44, 'N', {
+          fontFamily: GAME.FONT,
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#f4e3b2',
+        })
+        .setOrigin(0.5),
+    );
+  }
+
+  /** A location pin plus a parchment name tag for one level. */
   private buildLandmark(entry: MapEntry): Phaser.GameObjects.Container {
     const { level, x, y } = entry;
     const unlocked = save.isUnlocked(level.id);
     const c = this.add.container(x, y);
+
+    // Measure the label first so the parchment tag can wrap it exactly.
+    const label = this.add
+      .text(0, 0, `${level.id} · ${level.name}`, {
+        fontFamily: GAME.FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+      });
+    const tagW = Math.ceil(label.width) + 20;
+    const tagH = 30;
+    label.destroy();
 
     const gg = this.add.graphics();
     const body = unlocked ? 0xffd166 : 0x8b93a3;
@@ -272,57 +347,53 @@ export class LevelSelectScene extends Phaser.Scene {
 
     // Pin: round head + tapered point touching the ground at (0, 0).
     gg.fillStyle(body, 1);
-    gg.fillCircle(0, -21, 13);
-    gg.fillTriangle(-9, -12, 9, -12, 0, -1);
+    gg.fillCircle(0, -22, 14);
+    gg.fillTriangle(-10, -13, 10, -13, 0, -1);
     gg.lineStyle(2, dark, 1);
-    gg.strokeCircle(0, -21, 13);
-    gg.lineBetween(-9, -12, 0, -1);
-    gg.lineBetween(9, -12, 0, -1);
+    gg.strokeCircle(0, -22, 14);
+    gg.lineBetween(-10, -13, 0, -1);
+    gg.lineBetween(10, -13, 0, -1);
 
-    // Level id inside the pin head.
-    const idTag = this.add
-      .text(0, -21, level.id, {
-        fontFamily: GAME.MONO,
-        fontSize: '10px',
+    // Parchment name tag under the pin — the readable part of the marker.
+    const tagY = 10;
+    gg.fillStyle(0x2a2118, 0.85);
+    gg.fillRoundedRect(-tagW / 2 - 2, tagY - 2, tagW + 4, tagH + 4, 8);
+    gg.fillStyle(unlocked ? 0xf4e3b2 : 0xb9c2cf, 1);
+    gg.fillRoundedRect(-tagW / 2, tagY, tagW, tagH, 7);
+    gg.lineStyle(1.5, dark, 0.9);
+    gg.strokeRoundedRect(-tagW / 2, tagY, tagW, tagH, 7);
+
+    const name = this.add
+      .text(0, tagY + tagH / 2, `${level.id} · ${level.name}`, {
+        fontFamily: GAME.FONT,
+        fontSize: '14px',
         fontStyle: 'bold',
-        color: unlocked ? '#3a2c14' : '#2b2f36',
+        color: unlocked ? '#3a2c14' : '#4b5563',
       })
       .setOrigin(0.5);
 
-    // Name on a small parchment tag under the pin.
-    const name = this.add
-      .text(0, 12, level.name, {
-        fontFamily: GAME.FONT,
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: unlocked ? '#fff3d0' : '#9aa4b5',
-        stroke: '#141021',
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5, 0);
-
-    // Stars for bests.
+    // Stars for bests, tucked under the tag.
     const stars = this.starCount(level);
     const starText = this.add
-      .text(0, 32, stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '—', {
+      .text(0, tagY + tagH + 8, stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '—', {
         fontFamily: GAME.FONT,
-        fontSize: '13px',
+        fontSize: '12px',
         color: stars === 3 ? '#ffd166' : stars > 0 ? '#e8c56a' : '#5a6472',
         stroke: '#141021',
         strokeThickness: 3,
       })
       .setOrigin(0.5, 0);
 
-    c.add([gg, idTag, name, starText]);
+    c.add([gg, name, starText]);
 
-    // Fog over locked pins.
+    // Fog over locked pins and their tags.
     if (!unlocked) {
       const fog = this.add.graphics();
       fog.fillStyle(0xb9c6dd, 0.5);
-      fog.fillEllipse(0, -4, 104, 78);
+      fog.fillEllipse(0, 8, Math.max(112, tagW + 26), 92);
       fog.fillStyle(0xd5deea, 0.35);
-      fog.fillEllipse(-16, -22, 36, 20);
-      fog.fillEllipse(18, -2, 30, 16);
+      fog.fillEllipse(-16, -18, 36, 20);
+      fog.fillEllipse(18, 4, 30, 16);
       c.add(fog);
     }
     return c;
@@ -416,7 +487,7 @@ export class LevelSelectScene extends Phaser.Scene {
     const my = (sy - this.mapRoot.y) / s;
 
     let best = -1;
-    let bestDist = 60;
+    let bestDist = 75;
     this.entries.forEach((e, i) => {
       const d = Math.hypot(e.x - mx, e.y - my);
       if (d < bestDist) {
