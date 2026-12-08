@@ -41,7 +41,7 @@
       "name": "Keeper",
       "lines": [
         "The old climb, still standing.",
-        "Dash with SHIFT or X — momentum is everything.",
+        "Dash with SHIFT or X \u2014 momentum is everything.",
         "Those wisps drift where they please. Stomp them anyway."
       ]
     },
@@ -195,6 +195,12 @@
       "type": "goal",
       "x": 68,
       "y": 14
+    },
+    {
+      "type": "machine",
+      "x": 30,
+      "y": 9,
+      "kind": "jet"
     }
   ]
 }

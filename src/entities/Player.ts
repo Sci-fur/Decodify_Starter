@@ -40,6 +40,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private invulnUntil = 0;
   private facing = 1;
   private lastMoveAt = -10000;
+  /** Jetpack pickup: while time.now < jetUntil, hold jump to fly. */
+  jetUntil = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -123,6 +125,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- animation -------------------------------------------------------
     const vx = Math.abs(this.body.velocity.x);
+    // Jetpack: hold jump to climb, cap the fall so it feels floaty.
+    if (time < this.jetUntil) {
+      if (input.jumpHeld) this.setVelocityY(-TUNING.maxFall * 0.9);
+      else if (this.body.velocity.y > TUNING.maxFall * 0.4) {
+        this.setVelocityY(TUNING.maxFall * 0.4);
+      }
+    }
+
     if (!onGround) {
       this.play(this.body.velocity.y < 0 ? PLAYER_ANIM.jump : PLAYER_ANIM.fall, true);
     } else if (vx > 18) {

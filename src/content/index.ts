@@ -3,6 +3,7 @@ import { Coin } from '@/entities/Coin';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { createPowerMachine } from '@/entities/PowerMachine';
 import { Walker } from '@/entities/enemies/Walker';
 import { Wisp } from '@/entities/enemies/Wisp';
 
@@ -39,6 +40,8 @@ registerEntity('platform.moving', (scene, spec) => {
     speed: Number(spec.speed ?? 80),
   });
 });
+
+registerEntity('machine', (scene, spec) => createPowerMachine(scene, spec));
 
 registerEntity('npc.keeper', (scene, spec) => {
   return new Npc(scene, spec.x, spec.y, {

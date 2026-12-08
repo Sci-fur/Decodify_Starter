@@ -23,6 +23,8 @@ export const TEX = {
   spring: 'spring',
   spike: 'spike',
   platform: 'platform',
+  machineCannon: 'machine-cannon',
+  machineJet: 'machine-jet',
   particle: 'particle',
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
@@ -350,6 +352,72 @@ function drawWisp(ctx: Ctx): void {
   ctx.fill();
 }
 
+function drawMachineCannon(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 40, 40);
+  // base
+  ctx.fillStyle = '#4b5563';
+  ctx.fillRect(6, 26, 28, 10);
+  ctx.fillStyle = '#6b7280';
+  ctx.fillRect(6, 26, 28, 4);
+  // barrel angled up-right
+  ctx.save();
+  ctx.translate(20, 22);
+  ctx.rotate(-0.5);
+  ctx.fillStyle = '#374151';
+  ctx.fillRect(-4, -18, 8, 20);
+  ctx.fillStyle = '#9ca3af';
+  ctx.fillRect(-4, -18, 8, 5);
+  ctx.restore();
+  // glowing core
+  circle(ctx, 20, 30, 5);
+  ctx.fillStyle = '#ff6b6b';
+  ctx.fill();
+  circle(ctx, 20, 30, 2.5);
+  ctx.fillStyle = '#ffd166';
+  ctx.fill();
+}
+
+function drawMachineJet(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 40, 40);
+  // rocket body
+  ctx.fillStyle = '#e8ecf4';
+  ctx.beginPath();
+  ctx.moveTo(20, 4);
+  ctx.quadraticCurveTo(28, 14, 27, 26);
+  ctx.lineTo(13, 26);
+  ctx.quadraticCurveTo(12, 14, 20, 4);
+  ctx.closePath();
+  ctx.fill();
+  // nose cone
+  ctx.fillStyle = '#ef476f';
+  ctx.beginPath();
+  ctx.moveTo(20, 4);
+  ctx.lineTo(25, 12);
+  ctx.lineTo(15, 12);
+  ctx.closePath();
+  ctx.fill();
+  // fins
+  ctx.fillStyle = '#2f9e6b';
+  ctx.beginPath();
+  ctx.moveTo(13, 24); ctx.lineTo(6, 34); ctx.lineTo(13, 30); ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(27, 24); ctx.lineTo(34, 34); ctx.lineTo(27, 30); ctx.closePath();
+  ctx.fill();
+  // window
+  circle(ctx, 20, 16, 4);
+  ctx.fillStyle = '#5aa9f2';
+  ctx.fill();
+  circle(ctx, 20, 16, 2);
+  ctx.fillStyle = '#dbeafe';
+  ctx.fill();
+  // flame
+  ctx.fillStyle = '#ffb347';
+  ctx.beginPath();
+  ctx.moveTo(17, 28); ctx.lineTo(20, 38); ctx.lineTo(23, 28); ctx.closePath();
+  ctx.fill();
+}
+
 function drawHero(ctx: Ctx): void {
   const ink = '#241a12';
   const body = '#f7a83c';
@@ -476,6 +544,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
+  makeCanvas(scene, TEX.machineCannon, 40, 40, drawMachineCannon);
+  makeCanvas(scene, TEX.machineJet, 40, 40, drawMachineJet);
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
