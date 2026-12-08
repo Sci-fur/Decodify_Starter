@@ -281,16 +281,27 @@ export class TitleScene extends Phaser.Scene {
     // down version of LevelSelectScene's island chart.
     const g = this.add.graphics();
     const seaX = -w / 2 + 16;
-    const seaY = -h / 2 + 66;
+    const seaY = -h / 2 + 64;
     const seaW = w - 32;
-    const seaH = h - 66 - 76;
+    const seaH = h - 64 - 70;
     const zoneColors = [0x3f6b35, 0x4a3a6b, 0x6b4a2f, 0x2f4a6b];
     const worldCount = WORLDS.length;
     const islandY = seaY + seaH / 2;
 
+    // Island layout, computed up-front so the fog pass can reuse it. Islands
+    // (including their sand rim) must stay fully inside the sea rectangle.
+    const islands = WORLDS.map((world, wi) => {
+      const spread = 88;
+      const spacing = worldCount === 1 ? Infinity : (spread * 2) / (worldCount - 1);
+      const cx = worldCount === 1 ? 0 : -spread + (wi * spread * 2) / (worldCount - 1);
+      const rx = Math.min(112, seaW / 2 - 14 - Math.abs(cx), spacing * 0.5);
+      const ry = 52;
+      return { world, wi, cx, rx, ry, seed: wi * 7.3 + 1.7, color: zoneColors[wi % zoneColors.length] };
+    });
+
     // Sea + wave glints.
     g.fillStyle(0x14324e, 1);
-    g.fillRect(seaX, seaY, seaW, seaH);
+    g.fillRoundedRect(seaX, seaY, seaW, seaH, 14);
     for (let i = 0; i < 14; i++) {
       g.fillStyle(0x9fd0e8, 0.2);
       g.fillCircle(seaX + 14 + ((i * 67) % (seaW - 28)), seaY + 10 + ((i * 41) % (seaH - 20)), 1.8);
@@ -298,20 +309,14 @@ export class TitleScene extends Phaser.Scene {
 
     // Flatten levels across worlds for the dotted journey path.
     const pins: { x: number; y: number; level: (typeof WORLDS)[number]['levels'][number]; worldIndex: number }[] = [];
-    WORLDS.forEach((world, wi) => {
-      const cx = worldCount === 1 ? 0 : -104 + (wi * 208) / Math.max(1, worldCount - 1);
-      const rx = worldCount === 1 ? 118 : 96;
-      const ry = 56;
-      const seed = wi * 7.3 + 1.7;
-      const color = zoneColors[wi % zoneColors.length];
-
+    islands.forEach(({ world, wi, cx, rx, ry, seed, color }) => {
       // Sand rim + grass island + coastline, same recipe as the big map.
       g.fillStyle(0xe3c286, 1);
-      g.fillPoints(this.blobPoints(cx, islandY, rx + 10, ry + 10, seed), true);
+      g.fillPoints(this.blobPoints(cx, islandY, rx + 8, ry + 8, seed), true);
       g.fillStyle(color, 1);
       g.fillPoints(this.blobPoints(cx, islandY, rx, ry, seed), true);
       g.lineStyle(1.5, 0xb98d4f, 0.6);
-      g.strokePoints(this.blobPoints(cx, islandY, rx + 5, ry + 5, seed), true);
+      g.strokePoints(this.blobPoints(cx, islandY, rx + 4, ry + 4, seed), true);
 
       // A couple of tiny trees for flavour.
       for (let k = 0; k < 4; k++) {
@@ -329,7 +334,7 @@ export class TitleScene extends Phaser.Scene {
         const t = n === 1 ? 0.5 : i / (n - 1);
         pins.push({
           x: cx - rx * 0.72 + t * rx * 1.44 + Math.sin(i * 1.7 + wi) * 6,
-          y: islandY + Math.sin(i * 2.1 + wi * 0.8) * 20,
+          y: islandY + Math.sin(i * 2.1 + wi * 0.8) * 18,
           level,
           worldIndex: wi,
         });
@@ -368,11 +373,10 @@ export class TitleScene extends Phaser.Scene {
     }
 
     // Fog over islands with nothing unlocked yet.
-    WORLDS.forEach((world, wi) => {
+    islands.forEach(({ world, cx, rx, ry, seed }) => {
       if (world.levels.some((l) => save.isUnlocked(l.id))) return;
-      const cx = worldCount === 1 ? 0 : -104 + (wi * 208) / Math.max(1, worldCount - 1);
       g.fillStyle(0x9aa8c0, 0.4);
-      g.fillPoints(this.blobPoints(cx, islandY, worldCount === 1 ? 118 : 96, 56, wi * 7.3 + 1.7), true);
+      g.fillPoints(this.blobPoints(cx, islandY, rx + 8, ry + 8, seed), true);
     });
 
     const play = this.add
