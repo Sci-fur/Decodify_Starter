@@ -20,6 +20,9 @@ and Settings panels overlapped the panel content:
   at `h/2 - 26` — ~14 px clear gap below the body for any line count.
 - `src/ui/SettingsOverlay.ts`: panel height `300 → 336`, so Close (y = 134)
   clears the Environment row (bottom y = 115) with ~14 px gap.
+- `src/ui/SettingsOverlay.ts`: Environment box/label moved from the far
+  right (`w/2 - 30`) into the same column as the Music/SFX toggle boxes
+  (`-w/2 + 230` = x 40), so all setting controls share one alignment.
 
 ## Verification
 

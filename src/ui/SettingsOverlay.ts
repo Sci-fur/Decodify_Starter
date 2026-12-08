@@ -39,12 +39,13 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
         fontSize: '19px',
         color: '#eaf3ff',
       });
+    // Align with the toggle boxes above: names at left, boxes in one column.
     const envBox = scene.add
-      .rectangle(w / 2 - 30, 100, 110, 30, 0x22304a)
+      .rectangle(-w / 2 + 230, 100, 110, 30, 0x22304a)
       .setStrokeStyle(2, 0x9fb4cc, 0.5)
       .setInteractive({ useHandCursor: true });
     const envLabel = scene.add
-      .text(w / 2 - 30, 100, settings.environment.toUpperCase(), {
+      .text(-w / 2 + 230, 100, settings.environment.toUpperCase(), {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#ffd166',
