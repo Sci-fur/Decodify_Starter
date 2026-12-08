@@ -2,6 +2,13 @@
 
 Branch: `fix/title-clickable`
 
+> **Merge note:** this fix was developed in parallel on both machines. The
+> version that landed on `main` (`ba7079a`) uses an invisible `Zone` for the
+> gear hit area plus explicit `Rectangle` hit areas on `Button`/Journey card.
+> This branch originally wrapped the gear in a sized `Container`; on rebase
+> it was dropped in favour of main's implementation. The report is kept for
+> the track history — the bug and verification below apply to both.
+
 ## Problem
 
 Every mouse click on the title screen threw
@@ -20,16 +27,15 @@ size, so Phaser's `setHitAreaFromTexture` fallback skipped it (width/height =
 `hitAreaCallback: null` — a poisoned entry in the scene's input list that
 crashed hit testing on every pointer event.
 
-## Fix
+## Fix (as merged on main)
 
-- `drawSunGear()` now draws centered on `(0, 0)` instead of absolute coords.
-- The gear is wrapped in a `Container` at `(884, 44)` with `setSize(44, 44)` +
-  `setInteractive({ useHandCursor: true })`, giving it a real rectangle hit
-  area (same pattern as `Button`).
-- Hover scale now grows around the gear's own center instead of shifting the
-  drawing (previously `setScale` on a 0,0-anchored Graphics moved it).
+- The gear stays a `Graphics` drawn at `(884, 44)`; an invisible
+  `this.add.zone(884, 44, 52, 52)` carries the interactivity and hover
+  handlers.
+- `Button` and the Journey card pass an explicit `Rectangle` hit area +
+  `Rectangle.Contains` callback instead of relying on inferred bounds.
 
-File: `src/scenes/BootScene.ts` (TitleScene gear + drawSunGear only).
+Files: `src/scenes/BootScene.ts`, `src/ui/Button.ts`.
 
 ## Verification
 

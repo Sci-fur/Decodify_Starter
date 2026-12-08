@@ -2,6 +2,12 @@
 
 Branch: `feature/audio` (stacked on `fix/title-clickable`)
 
+> **Merge note:** rebased onto teammate's `main` updates. Their
+> `noAudio: true` flag in `src/main.ts` (added "until sound assets land")
+> is removed here — this branch *is* the sound assets landing. Their
+> parallel title-screen hit-area fix (`ba7079a`) and dialogue-restart fix
+> (`6d784e3`) merged cleanly with the audio call sites.
+
 ## What shipped
 
 Full sound for the game — previously silent by design. All audio is
