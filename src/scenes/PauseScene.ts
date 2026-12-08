@@ -163,7 +163,9 @@ export class PauseScene extends Phaser.Scene {
     c.add([bg, icon, nameTag]);
     c.setSize(52, 52);
     c.setInteractive({
-      hitArea: new Phaser.Geom.Circle(0, 0, 26),
+      // Input space is top-left origin (Phaser adds displayOrigin), so the
+      // circle must be centred inside the 52x52 box, not at local (0,0).
+      hitArea: new Phaser.Geom.Circle(26, 26, 26),
       hitAreaCallback: Phaser.Geom.Circle.Contains,
       useHandCursor: true,
     });
