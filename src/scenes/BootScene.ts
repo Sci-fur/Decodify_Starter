@@ -339,7 +339,8 @@ export class TitleScene extends Phaser.Scene {
   /** Generic modal panel for Help / Credits. */
   private showPanel(title: string, lines: string[]): void {
     const w = 460;
-    const h = 60 + lines.length * 30;
+    // Title (~64) + body lines (~26 each) + close row (~44) + padding.
+    const h = 108 + lines.length * 26;
     const c = this.add.container(GAME.WIDTH / 2, GAME.HEIGHT / 2).setDepth(DEPTH.overlay + 10);
 
     const dim = this.add
@@ -349,7 +350,7 @@ export class TitleScene extends Phaser.Scene {
 
     const panel = this.add.rectangle(0, 0, w, h, 0x101a2b, 0.97).setStrokeStyle(2, 0xffd166, 0.5);
     const head = this.add
-      .text(0, -h / 2 + 30, title, {
+      .text(0, -h / 2 + 32, title, {
         fontFamily: GAME.FONT,
         fontSize: '26px',
         fontStyle: 'bold',
@@ -358,7 +359,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const body = this.add
-      .text(0, -h / 2 + 66, lines.join('\n'), {
+      .text(0, -h / 2 + 68, lines.join('\n'), {
         fontFamily: GAME.FONT,
         fontSize: '16px',
         color: '#eaf3ff',
