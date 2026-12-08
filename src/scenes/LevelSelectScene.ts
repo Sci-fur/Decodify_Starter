@@ -45,6 +45,8 @@ export class LevelSelectScene extends Phaser.Scene {
   private dragging = false;
   private dragStart = { x: 0, y: 0, mx: 0, my: 0 };
   private card?: Phaser.GameObjects.Container;
+  private pathPts: { x: number; y: number }[] = [];
+  private pathSparks: Phaser.GameObjects.Arc[] = [];
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
@@ -179,6 +181,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.entries.forEach((entry) => this.drawIsland(g, entry));
 
     // Dotted sailing route through every island, in journey order.
+    this.pathPts = [];
     for (let i = 0; i < this.entries.length - 1; i++) {
       const a = this.entries[i];
       const b = this.entries[i + 1];
@@ -189,14 +192,48 @@ export class LevelSelectScene extends Phaser.Scene {
         const my = a.y + (b.y - a.y) * t + Math.cos(t * Math.PI) * 10;
         g.fillStyle(0xd8b36a, 0.85);
         g.fillCircle(mx, my, 3.2);
+        this.pathPts.push({ x: mx, y: my });
       }
     }
+
+    // Sea sparkles — gentle twinkle over open water.
+    this.add.particles(0, 0, 'particle', {
+      emitZone: new Phaser.GameObjects.Particles.Zones.RandomZone(
+        new Phaser.Geom.Rectangle(0, MAP_H * 0.12, SEA_W, MAP_H * 0.82),
+      ),
+      lifespan: 2600,
+      frequency: 500,
+      quantity: 1,
+      scale: { start: 0.9, end: 0 },
+      alpha: { start: 0.7, end: 0 },
+      tint: 0x9fd0e8,
+    }).setDepth(DEPTH.items).setScrollFactor(0);
 
     // Background must sit UNDER the landmarks — adding g last once painted
     // the opaque parchment over every pin and hid all names.
     this.mapRoot.add(g);
     overlayTexts.forEach((t) => this.mapRoot.add(t));
     this.entries.forEach((entry) => this.mapRoot.add(this.buildLandmark(entry)));
+
+    // Two "sailing sparks" flowing along the dotted route.
+    if (this.pathPts.length > 1) {
+      this.pathSparks = [0, 1].map((offset) => {
+        const spark = this.add.circle(0, 0, 4, 0xfff3c4, 0.95).setDepth(DEPTH.items + 1);
+        const state = { i: offset * Math.floor(this.pathPts.length / 2) };
+        this.time.addEvent({
+          delay: 30,
+          loop: true,
+          callback: () => {
+            state.i = (state.i + 1) % this.pathPts.length;
+            const p = this.pathPts[state.i];
+            spark.setPosition(this.mapRoot.x + p.x * this.mapRoot.scaleX, this.mapRoot.y + p.y * this.mapRoot.scaleY);
+            spark.setScale(1.4);
+            this.tweens.add({ targets: spark, scale: 0.6, alpha: 0.4, duration: 300 });
+          },
+        });
+        return spark;
+      });
+    }
   }
 
   /** A single level's island: themed shape, sand rim, accent, decor, fog. */
@@ -368,6 +405,26 @@ export class LevelSelectScene extends Phaser.Scene {
       fog.fillEllipse(18, 4, 30, 16);
       c.add(fog);
     }
+
+    // Ambient life: pin+tag+stars bob gently; stars pop in staggered on open.
+    this.tweens.add({
+      targets: c,
+      y: y + 4,
+      duration: 2100 + (entry.index % 5) * 160,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    if (stars > 0) {
+      starText.setScale(0);
+      this.tweens.add({
+        targets: starText,
+        scale: 1,
+        duration: 300,
+        ease: 'Back.easeOut',
+        delay: 500 + entry.index * 90,
+      });
+    }
     return c;
   }
 
@@ -470,7 +527,20 @@ export class LevelSelectScene extends Phaser.Scene {
 
     if (best >= 0) {
       this.select(best);
-      this.openCard(this.entries[best]);
+      // Pin pop: particle burst at the landmark.
+      const e = this.entries[best];
+      const sx = this.mapRoot.x + e.x * this.mapRoot.scaleX;
+      const sy = this.mapRoot.y + (e.y - 30) * this.mapRoot.scaleY;
+      const burst = this.add.particles(sx, sy, 'particle', {
+        speed: { min: 50, max: 160 },
+        lifespan: 450,
+        quantity: 12,
+        scale: { start: 1.4, end: 0 },
+        tint: save.isUnlocked(e.level.id) ? 0xffd166 : 0x8b93a3,
+      });
+      burst.explode(12);
+      this.time.delayedCall(500, () => burst.destroy());
+      this.openCard(e);
     } else {
       this.select(-1);
     }
@@ -497,6 +567,9 @@ export class LevelSelectScene extends Phaser.Scene {
     const e = this.entries[this.selected];
     const x = this.mapRoot.x + e.x * this.mapRoot.scaleX;
     const y = this.mapRoot.y + (e.y - 42) * this.mapRoot.scaleY;
+    // Glowing aura around the selected island.
+    g.lineStyle(4, 0x35e0ff, 0.75);
+    g.strokeEllipse(x, this.mapRoot.y + e.y * this.mapRoot.scaleY, 150 * this.mapRoot.scaleX, 90 * this.mapRoot.scaleY);
     g.fillStyle(0xffd166, 0.95);
     g.fillTriangle(x, y - 10, x - 8, y + 4, x + 8, y + 4);
     g.lineStyle(2, 0x241a12, 0.8);
