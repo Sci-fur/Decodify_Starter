@@ -201,9 +201,12 @@ export class LevelSelectScene extends Phaser.Scene {
 
     // Sea sparkles — gentle twinkle over open water.
     this.add.particles(0, 0, 'particle', {
-      emitZone: new Phaser.GameObjects.Particles.Zones.RandomZone(
-        new Phaser.Geom.Rectangle(0, MAP_H * 0.12, SEA_W, MAP_H * 0.82),
-      ),
+      emitZone: new Phaser.GameObjects.Particles.Zones.RandomZone({
+        getRandomPoint: (p: { x: number; y: number }) => {
+          p.x = Math.random() * SEA_W;
+          p.y = MAP_H * 0.12 + Math.random() * MAP_H * 0.82;
+        },
+      }),
       lifespan: 2600,
       frequency: 500,
       quantity: 1,
@@ -856,20 +859,5 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud);
-
-    // Settings gear, top-right — opens the options overlay (volume etc.).
-    const gear = this.add
-      .text(GAME.WIDTH - 24, 34, '⚙', {
-        fontFamily: GAME.FONT,
-        fontSize: '30px',
-        color: '#e9d8ae',
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(DEPTH.hud)
-      .setInteractive({ useHandCursor: true });
-    gear.on('pointerover', () => gear.setColor('#ffd166'));
-    gear.on('pointerout', () => gear.setColor('#e9d8ae'));
-    gear.on('pointerdown', () => new SettingsOverlay(this, () => undefined));
   }
 }
