@@ -4,6 +4,7 @@ import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { Wisp } from '@/entities/enemies/Wisp';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -24,6 +25,8 @@ import { Walker } from '@/entities/enemies/Walker';
 registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
 
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
+
+registerEntity('enemy.wisp', (scene, spec) => new Wisp(scene, spec.x, spec.y));
 
 registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y));
 

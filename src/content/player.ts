@@ -1,4 +1,5 @@
 import { Player } from '@/entities/Player';
+import { input } from '@/systems/InputManager';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
@@ -45,8 +46,43 @@ export const PLAYER_SPEC: PlayerSpec = {
   runFrameRate: 12,
 };
 
+/**
+ * Our hero: the stock controller plus a short horizontal dash.
+ *
+ * The dash is a burst of speed in the facing direction for DASH_MS, then a
+ * cooldown. It overrides velocity *after* `super.update()` has applied normal
+ * movement, so it wins every frame it is active and hands control back cleanly
+ * when it ends. Works on the ground and in the air.
+ */
+const DASH_MS = 140;
+const DASH_SPEED = 720;
+const DASH_COOLDOWN_MS = 900;
+
+class Skirmisher extends Player {
+  private dashUntil = 0;
+  private dashCooldownUntil = 0;
+  private dashDir = 1;
+
+  override update(time: number, delta: number): void {
+    super.update(time, delta);
+    if (this.dead) return;
+
+    if (time < this.dashUntil) {
+      this.body.setVelocityX(this.dashDir * DASH_SPEED);
+      this.body.setVelocityY(0);
+      return;
+    }
+
+    if (time < this.dashCooldownUntil || !input.consumeDash()) return;
+
+    this.dashDir = this.direction;
+    this.dashUntil = time + DASH_MS;
+    this.dashCooldownUntil = time + DASH_MS + DASH_COOLDOWN_MS;
+    this.body.setVelocityY(0);
+  }
+}
+
 /** Swap this for your own subclass to change how the hero moves. */
 export function createPlayer(scene: GameScene, x: number, y: number): Player {
-  // TODO(workshop): return your own Player subclass here (challenge 8).
-  return new Player(scene, x, y, PLAYER_SPEC);
+  return new Skirmisher(scene, x, y, PLAYER_SPEC);
 }

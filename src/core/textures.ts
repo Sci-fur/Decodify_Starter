@@ -16,6 +16,7 @@ import { seededRandom } from '@/utils/math';
 export const TEX = {
   hero: 'hero',
   walker: 'walker',
+  wisp: 'wisp',
   npc: 'npc',
   coin: 'coin',
   goal: 'goal',
@@ -310,6 +311,45 @@ function drawWalker(ctx: Ctx): void {
   frame(32, 2, -1);
 }
 
+function drawWisp(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // ghost body: rounded top, wavy tail
+  ctx.fillStyle = '#9a6cff';
+  ctx.beginPath();
+  ctx.moveTo(5, 22);
+  ctx.quadraticCurveTo(4, 8, 16, 7);
+  ctx.quadraticCurveTo(28, 8, 27, 22);
+  // scalloped bottom edge
+  for (let i = 0; i < 4; i++) {
+    const x = 27 - i * 5.5;
+    ctx.quadraticCurveTo(x - 2.75, 27, x - 5.5, 22);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#c3a6ff';
+  ctx.beginPath();
+  ctx.moveTo(8, 20);
+  ctx.quadraticCurveTo(8, 11, 16, 10.5);
+  ctx.quadraticCurveTo(24, 11, 24, 20);
+  ctx.lineTo(24, 22);
+  ctx.lineTo(8, 22);
+  ctx.closePath();
+  ctx.fill();
+
+  // eyes
+  ctx.fillStyle = '#ffffff';
+  circle(ctx, 12, 15, 2.6);
+  ctx.fill();
+  circle(ctx, 20, 15, 2.6);
+  ctx.fill();
+  ctx.fillStyle = '#241a3d';
+  circle(ctx, 12.8, 15.4, 1.2);
+  ctx.fill();
+  circle(ctx, 20.8, 15.4, 1.2);
+  ctx.fill();
+}
+
 function drawHero(ctx: Ctx): void {
   const ink = '#241a12';
   const body = '#f7a83c';
@@ -440,6 +480,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
+  makeCanvas(scene, TEX.wisp, 32, 32, drawWisp);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
