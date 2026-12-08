@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { applyAudioSettings } from '@/core/audio';
-import { settings } from '@/systems/Settings';
+import { HERO_NAMES, settings } from '@/systems/Settings';
 
 /**
  * Modal settings panel: Music / SFX toggles, persisted via Settings.
@@ -13,7 +13,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
     super(scene, GAME.WIDTH / 2, GAME.HEIGHT / 2);
 
     const w = 380;
-    const h = 336;
+    const h = 400;
 
     const dim = scene.add
       .rectangle(-GAME.WIDTH / 2, -GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.66)
@@ -57,6 +57,28 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       envLabel.setText(settings.environment.toUpperCase());
     });
 
+    const heroName = scene.add
+      .text(-w / 2 + 40, 148, 'Hero', {
+        fontFamily: GAME.FONT,
+        fontSize: '19px',
+        color: '#eaf3ff',
+      });
+    const heroBox = scene.add
+      .rectangle(w / 2 - 30, 148, 110, 30, 0x22304a)
+      .setStrokeStyle(2, 0x9fb4cc, 0.5)
+      .setInteractive({ useHandCursor: true });
+    const heroLabel = scene.add
+      .text(w / 2 - 30, 148, HERO_NAMES[settings.hero] ?? 'Explorer', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#7ef2d0',
+      })
+      .setOrigin(0.5);
+    heroBox.on('pointerdown', () => {
+      settings.cycleHero();
+      heroLabel.setText(HERO_NAMES[settings.hero] ?? 'Explorer');
+    });
+
     music.box.on('pointerdown', () => {
       settings.toggleMusic();
       applyAudioSettings();
@@ -77,7 +99,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       .setInteractive({ useHandCursor: true });
     closeBtn.on('pointerdown', () => this.close(onClose));
 
-    this.add([dim, panel, title, ...music.parts, ...sfx.parts, envName, envBox, envLabel, closeBtn]);
+    this.add([dim, panel, title, ...music.parts, ...sfx.parts, envName, envBox, envLabel, heroName, heroBox, heroLabel, closeBtn]);
     this.setDepth(DEPTH.overlay + 10);
     scene.add.existing(this);
 
