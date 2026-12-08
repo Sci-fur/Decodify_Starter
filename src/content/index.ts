@@ -6,6 +6,28 @@ import { Npc } from '@/entities/Npc';
 import { createPowerMachine } from '@/entities/PowerMachine';
 import { Walker } from '@/entities/enemies/Walker';
 import { Wisp } from '@/entities/enemies/Wisp';
+import { WORLDS } from '@/levels/worlds';
+import { gameState } from '@/systems/GameState';
+import type { Enemy } from '@/entities/Enemy';
+
+/**
+ * Difficulty ramp: enemies get faster and worth more the deeper into the
+ * world the level sits. Flat index across all worlds — 1-1 is index 0.
+ */
+function difficulty(): number {
+  const all = WORLDS.flatMap((w) => w.levels);
+  const idx = all.findIndex((l) => l.id === gameState.currentLevelId);
+  return 1 + Math.max(0, idx) * 0.12;
+}
+
+/** Scale an enemy for the current level; tints elites at higher difficulty. */
+function scaleEnemy<T extends Enemy>(enemy: T): T {
+  const diff = difficulty();
+  enemy.speed *= diff;
+  enemy.points = Math.round(enemy.points * diff);
+  if (diff >= 1.3) enemy.setTint(0xff9a9a);
+  return enemy;
+}
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -25,10 +47,12 @@ import { Wisp } from '@/entities/enemies/Wisp';
 
 registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
 
-registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
+registerEntity('enemy.walker', (scene, spec) =>
+  scaleEnemy(new Walker(scene, spec.x, spec.y)),
+);
 
 registerEntity('enemy.wisp', (scene, spec) =>
-  new Wisp(scene, spec.x, spec.y, Number(spec.range ?? 8)),
+  scaleEnemy(new Wisp(scene, spec.x, spec.y, Number(spec.range ?? 8))),
 );
 
 registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y));
