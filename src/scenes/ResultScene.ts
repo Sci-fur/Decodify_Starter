@@ -18,6 +18,9 @@ export class ResultScene extends Phaser.Scene {
   }
 
   create(data?: RunResult): void {
+    // Scene instances are reused — reset the exit guard or buttons go dead
+    // on every visit after the first.
+    this.leaving = false;
     if (!data || typeof data.levelId !== 'string') {
       this.scene.start(SCENES.LEVEL_SELECT);
       return;
