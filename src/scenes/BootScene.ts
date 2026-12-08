@@ -140,7 +140,9 @@ export class TitleScene extends Phaser.Scene {
     this.buildJourneyCard();
 
     // --- sun-gear settings button (top-right) -----------------------------
-    const gear = this.drawSunGear(884, 44);
+    const gear = this.add.container(884, 44);
+    gear.add(this.drawSunGear());
+    gear.setSize(44, 44);
     gear.setInteractive({ useHandCursor: true });
     gear.on('pointerover', () => gear.setScale(1.12));
     gear.on('pointerout', () => gear.setScale(1));
@@ -311,26 +313,25 @@ export class TitleScene extends Phaser.Scene {
     this.add.existing(card);
   }
 
-  /** Sun disc with triangular gear teeth — the settings button. */
-  private drawSunGear(x: number, y: number): Phaser.GameObjects.Graphics {
+  /** Sun disc with triangular gear teeth, drawn centred on (0, 0). */
+  private drawSunGear(): Phaser.GameObjects.Graphics {
     const g = this.add.graphics();
     g.fillStyle(0xffd166, 1);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       g.save();
-      g.translateCanvas(x, y);
       g.rotateCanvas(a);
       g.fillTriangle(10, -4, 18, 0, 10, 4);
       g.restore();
     }
     g.fillStyle(0xffe9a8, 1);
-    g.fillCircle(x, y, 13);
+    g.fillCircle(0, 0, 13);
     g.lineStyle(2, 0x8a6a35, 1);
-    g.strokeCircle(x, y, 13);
+    g.strokeCircle(0, 0, 13);
     g.lineStyle(2, 0xb8860b, 1);
-    g.strokeCircle(x, y, 6);
+    g.strokeCircle(0, 0, 6);
     g.fillStyle(0xb8860b, 1);
-    g.fillCircle(x, y, 2.5);
+    g.fillCircle(0, 0, 2.5);
     return g;
   }
 
