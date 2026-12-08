@@ -524,6 +524,36 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
+  /** Public particle burst for entities that live outside the scene (machines). */
+  burstPublic(x: number, y: number, tint: number, quantity: number): void {
+    this.burst(x, y, tint, quantity);
+  }
+
+  /** Floating "+N" feedback text, world-space. */
+  scorePopup(x: number, y: number, text: string): void {
+    const popup = this.add
+      .text(x, y, text, {
+        fontFamily: GAME.FONT,
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+        stroke: '#1b2430',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud + 5)
+      .setScale(0.4);
+    this.tweens.add({
+      targets: popup,
+      scale: 1.15,
+      y: y - 40,
+      alpha: 0,
+      duration: 800,
+      ease: 'Cubic.easeOut',
+      onComplete: () => popup.destroy(),
+    });
+  }
+
   private burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
