@@ -127,8 +127,11 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: GAME.FONT,
         fontSize: '18px',
         color: '#eaf3ff',
+        stroke: '#1b2430',
+        strokeThickness: 3,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setShadow(0, 3, '#00000055', 6);
 
     // --- vertical menu (left) --------------------------------------------
     const menuX = 190;
