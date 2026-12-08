@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { input } from '@/systems/InputManager';
+import { HERO_TINTS, settings } from '@/systems/Settings';
 import { playSfx } from '@/core/audio';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
@@ -53,6 +54,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setOffset(spec.body.offsetX, spec.body.offsetY);
     this.body.setCollideWorldBounds(false);
     this.play(PLAYER_ANIM.idle);
+    this.applyHeroTint();
+  }
+
+  /** Hero customization: a persistent tint chosen in Settings. */
+  private applyHeroTint(): void {
+    this.setTint(HERO_TINTS[settings.hero] ?? 0xffffff);
   }
 
   /** Facing direction: 1 = right, -1 = left. */
@@ -171,7 +178,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     playSfx(this.scene, 'hurt');
 
     this.setTint(0xff8a8a);
-    this.scene.time.delayedCall(150, () => this.clearTint());
+    this.scene.time.delayedCall(150, () => this.applyHeroTint());
     return true;
   }
 
