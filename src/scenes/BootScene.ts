@@ -1,12 +1,16 @@
 import Phaser from 'phaser';
-import { GAME, SCENES } from '@/config/game';
+import { DEPTH, GAME, SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
-import { createGameTextures } from '@/core/textures';
+import { createGameTextures, TEX } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
+import { WORLDS } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
+import { settings } from '@/systems/Settings';
+import { Button } from '@/ui/Button';
+import { SettingsOverlay } from '@/ui/SettingsOverlay';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -86,10 +90,11 @@ export class TitleScene extends Phaser.Scene {
 
     const centerX = GAME.WIDTH / 2;
 
+    // --- title block -----------------------------------------------------
     this.add
-      .text(centerX, 150, 'DECODIFY', {
+      .text(centerX, 78, 'DECODIFY', {
         fontFamily: GAME.FONT,
-        fontSize: '72px',
+        fontSize: '64px',
         fontStyle: 'bold',
         color: '#ffffff',
         stroke: '#1b2430',
@@ -99,48 +104,61 @@ export class TitleScene extends Phaser.Scene {
       .setShadow(0, 6, '#00000055', 12);
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
+      .text(centerX, 128, 'a platformer starter kit', {
         fontFamily: GAME.FONT,
-        fontSize: '20px',
+        fontSize: '18px',
         color: '#eaf3ff',
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
-    hero.play('player-run');
-    this.tweens.add({
-      targets: hero,
-      y: 284,
-      duration: 420,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
+    // --- vertical menu (left) --------------------------------------------
+    const menuX = 190;
+    new Button(this, menuX, 218, 'Play', {
+      width: 220,
+      primary: true,
+      onClick: () => this.play(),
+    });
+    new Button(this, menuX, 278, 'Journey', {
+      width: 220,
+      onClick: () => this.play(),
+    });
+    new Button(this, menuX, 338, 'Help', {
+      width: 220,
+      onClick: () =>
+        this.showPanel('HOW TO PLAY', [
+          'A / D or arrows — move',
+          'SPACE — jump (hold for higher)',
+          'SHIFT / X — dash',
+          'Walk into NPCs to talk',
+          'Stomp enemies, grab coins, reach the flag',
+        ]),
+    });
+    new Button(this, menuX, 398, 'Credits', {
+      width: 220,
+      onClick: () =>
+        this.showPanel('CREDITS', [
+          'Decodify — Decode December hackathon build',
+          'Engine: Phaser 3 + TypeScript + Vite',
+          'Art: generated in code (src/core/textures.ts)',
+          'Built on the Decodify starter kit',
+        ]),
     });
 
-    this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
-        fontFamily: GAME.FONT,
-        fontSize: '24px',
-        color: '#ffd166',
-      })
-      .setOrigin(0.5)
-      .setShadow(0, 3, '#00000066', 6);
+    // --- journey card with mini map (right) -------------------------------
+    this.buildJourneyCard();
 
-    this.add
-      .text(
-        centerX,
-        444,
-        'A / D or ← →   move        SPACE   jump        SHIFT / X   dash        ESC   pause        ~   tuning',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#dbe7ff',
-        },
-      )
-      .setOrigin(0.5);
+    // --- sun-gear settings button (top-right) -----------------------------
+    const gear = this.drawSunGear(884, 44);
+    gear.setInteractive({ useHandCursor: true });
+    gear.on('pointerover', () => gear.setScale(1.12));
+    gear.on('pointerout', () => gear.setScale(1));
+    gear.on('pointerdown', () => {
+      new SettingsOverlay(this, () => undefined);
+    });
 
+    // --- footer ------------------------------------------------------------
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 26, 'Workshop build 0.1   ·   R resets saved progress', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -157,6 +175,158 @@ export class TitleScene extends Phaser.Scene {
     once('keydown-SPACE', () => this.play());
     this.input.once('pointerdown', () => this.play());
     once('keydown-R', () => this.resetProgress());
+  }
+
+  /** A parchment card with a stylised world map. Click → level select. */
+  private buildJourneyCard(): void {
+    const x = 620;
+    const y = 300;
+    const w = 340;
+    const h = 250;
+
+    const card = this.add.container(x, y);
+
+    const frame = this.add
+      .rectangle(0, 0, w, h, 0x1c1710, 0.92)
+      .setStrokeStyle(3, 0xd8b36a, 0.8);
+
+    const label = this.add
+      .text(0, -h / 2 + 20, 'JOURNEY', {
+        fontFamily: GAME.FONT,
+        fontSize: '22px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+
+    const sub = this.add
+      .text(0, -h / 2 + 46, 'Select your map', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#c9b48a',
+      })
+      .setOrigin(0.5);
+
+    // Mini map: terrain field, zone blobs, dotted path, level dots.
+    const g = this.add.graphics();
+    g.fillStyle(0x3d5a33, 1);
+    g.fillRoundedRect(-w / 2 + 18, -h / 2 + 62, w - 36, h - 96, 10);
+    g.fillStyle(0x527a44, 0.8);
+    g.fillCircle(-70, 20, 46);
+    g.fillCircle(60, -18, 38);
+    g.fillCircle(96, 34, 30);
+
+    const dots = WORLDS.flatMap((world) => world.levels);
+    const px = (i: number) => -w / 2 + 46 + (i * (w - 92)) / Math.max(1, dots.length - 1);
+    const py = (i: number) => [14, -16, 22, -6][i % 4] ?? 0;
+
+    // Dotted dirt path linking the landmarks.
+    for (let i = 0; i < dots.length - 1; i++) {
+      const x0 = px(i);
+      const y0 = py(i);
+      const x1 = px(i + 1);
+      const y1 = py(i + 1);
+      for (let s = 0; s <= 9; s++) {
+        const t = s / 9;
+        g.fillStyle(0xf0e2b8, 0.9);
+        g.fillCircle(x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * 8, y0 + (y1 - y0) * t, 2);
+      }
+    }
+
+    dots.forEach((level, i) => {
+      const unlocked = save.isUnlocked(level.id);
+      g.fillStyle(unlocked ? 0xffd166 : 0x5a6472, 1);
+      g.fillCircle(px(i), py(i), unlocked ? 7 : 6);
+      g.lineStyle(2, 0x241a12, 0.7);
+      g.strokeCircle(px(i), py(i), unlocked ? 7 : 6);
+    });
+
+    const play = this.add
+      .text(0, h / 2 - 34, 'Open the map  →', {
+        fontFamily: GAME.FONT,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#7ef2d0',
+      })
+      .setOrigin(0.5);
+
+    card.add([frame, label, sub, g, play]);
+    card.setSize(w, h);
+    card.setInteractive({ useHandCursor: true });
+    card.on('pointerover', () => frame.setStrokeStyle(3, 0xffd166, 0.95));
+    card.on('pointerout', () => frame.setStrokeStyle(3, 0xd8b36a, 0.8));
+    card.on('pointerdown', () => this.play());
+    this.add.existing(card);
+  }
+
+  /** Sun disc with triangular gear teeth — the settings button. */
+  private drawSunGear(x: number, y: number): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics();
+    g.fillStyle(0xffd166, 1);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.save();
+      g.translateCanvas(x, y);
+      g.rotateCanvas(a);
+      g.fillTriangle(10, -4, 18, 0, 10, 4);
+      g.restore();
+    }
+    g.fillStyle(0xffe9a8, 1);
+    g.fillCircle(x, y, 13);
+    g.lineStyle(2, 0x8a6a35, 1);
+    g.strokeCircle(x, y, 13);
+    g.lineStyle(2, 0xb8860b, 1);
+    g.strokeCircle(x, y, 6);
+    g.fillStyle(0xb8860b, 1);
+    g.fillCircle(x, y, 2.5);
+    return g;
+  }
+
+  /** Generic modal panel for Help / Credits. */
+  private showPanel(title: string, lines: string[]): void {
+    const w = 460;
+    const h = 60 + lines.length * 30;
+    const c = this.add.container(GAME.WIDTH / 2, GAME.HEIGHT / 2).setDepth(DEPTH.overlay + 10);
+
+    const dim = this.add
+      .rectangle(-GAME.WIDTH / 2, -GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.6)
+      .setOrigin(0)
+      .setInteractive();
+
+    const panel = this.add.rectangle(0, 0, w, h, 0x101a2b, 0.97).setStrokeStyle(2, 0xffd166, 0.5);
+    const head = this.add
+      .text(0, -h / 2 + 30, title, {
+        fontFamily: GAME.FONT,
+        fontSize: '26px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+
+    const body = this.add
+      .text(0, -h / 2 + 66, lines.join('\n'), {
+        fontFamily: GAME.FONT,
+        fontSize: '16px',
+        color: '#eaf3ff',
+        align: 'center',
+        lineSpacing: 8,
+      })
+      .setOrigin(0.5, 0);
+
+    const close = this.add
+      .text(0, h / 2 - 26, 'Close  (ESC / click)', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#9fb4cc',
+      })
+      .setOrigin(0.5);
+
+    c.add([dim, panel, head, body, close]);
+    this.add.existing(c);
+
+    const dismiss = () => c.destroy();
+    dim.on('pointerdown', dismiss);
+    this.input.keyboard?.once('keydown-ESC', dismiss);
   }
 
   private play(): void {
