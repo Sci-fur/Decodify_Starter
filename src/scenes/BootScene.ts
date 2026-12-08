@@ -98,6 +98,7 @@ export class TitleScene extends Phaser.Scene {
   private footer!: Phaser.GameObjects.Text;
   private menu: Array<{ button: Button; action: () => void }> = [];
   private menuIndex = 0;
+  private gearSpin?: Phaser.Tweens.Tween;
 
   constructor() {
     super(SCENES.TITLE);
@@ -160,13 +161,93 @@ export class TitleScene extends Phaser.Scene {
     this.buildJourneyCard();
 
     // --- sun-gear settings button (top-right) -----------------------------
-    const gear = this.add.container(884, 44);
-    gear.add(this.drawSunGear());
-    gear.setSize(44, 44);
-    gear.setInteractive({ useHandCursor: true });
-    gear.on('pointerover', () => gear.setScale(1.12));
-    gear.on('pointerout', () => gear.setScale(1));
+    // The interactive container never moves; only its visual children tween,
+    // so the hit area stays perfectly still.
+    const gear = this.add.container(884, 44).setSize(44, 44);
+    const gearGlow = this.add.circle(0, 0, 24, 0xffd166, 0.14);
+    const gearTeeth = this.add.graphics();
+    this.drawGearTeeth(gearTeeth);
+    const gearCore = this.add.graphics();
+    this.drawGearCore(gearCore);
+    gear.add([gearGlow, gearTeeth, gearCore]);
+
+    // Radiation: teeth slowly orbit, glow breathes, core pulses.
+    gearGlow.setDepth(0);
+    this.tweens.add({
+      targets: gearGlow,
+      alpha: { from: 0.07, to: 0.22 },
+      scale: { from: 0.85, to: 1.15 },
+      duration: 1600,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    this.tweens.add({
+      targets: gearCore,
+      scale: { from: 1, to: 1.07 },
+      duration: 800,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    const spinTeeth = (duration: number) =>
+      this.tweens.add({
+        targets: gearTeeth,
+        angle: 360,
+        duration,
+        repeat: -1,
+      });
+    this.gearSpin = spinTeeth(9000);
+
+    gear.setInteractive({
+      hitArea: new Phaser.Geom.Rectangle(-22, -22, 44, 44),
+      hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+      useHandCursor: true,
+    });
+    gear.on('pointerover', () => {
+      gear.setScale(1.12);
+      // Spin up on hover.
+      this.gearSpin?.stop();
+      this.gearSpin = spinTeeth(2200);
+      this.tweens.add({ targets: gearGlow, alpha: 0.35, duration: 150 });
+    });
+    gear.on('pointerout', () => {
+      gear.setScale(1);
+      this.gearSpin?.stop();
+      this.gearSpin = spinTeeth(9000);
+      this.tweens.killTweensOf(gearGlow);
+      this.tweens.add({
+        targets: gearGlow,
+        alpha: { from: 0.07, to: 0.22 },
+        scale: { from: 0.85, to: 1.15 },
+        duration: 1600,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    });
     gear.on('pointerdown', () => {
+      // Pop: golden particle burst + expanding flash ring.
+      const px = 884;
+      const py = 44;
+      const burst = this.add.particles(px, py, 'particle', {
+        speed: { min: 60, max: 180 },
+        lifespan: 500,
+        quantity: 14,
+        scale: { start: 1.5, end: 0 },
+        tint: [0xffd166, 0xffe9a8, 0xfff3c4],
+      });
+      burst.explode(14);
+      this.time.delayedCall(600, () => burst.destroy());
+      const flash = this.add.circle(px, py, 10, 0xfff3c4, 0.85).setDepth(DEPTH.overlay);
+      this.tweens.add({
+        targets: flash,
+        scale: 4,
+        alpha: 0,
+        duration: 320,
+        ease: 'Quad.easeOut',
+        onComplete: () => flash.destroy(),
+      });
       new SettingsOverlay(this, () => undefined);
     });
 
@@ -259,6 +340,24 @@ export class TitleScene extends Phaser.Scene {
     const h = 270;
 
     const card = this.add.container(x, y);
+
+    // Neon border behind everything else in the card — pulses like a
+    // charged energy field, brightens on hover.
+    const neon = this.add.graphics();
+    const drawNeon = () => {
+      neon.clear();
+      neon.lineStyle(4, 0x35e0ff, 0.9);
+      neon.strokeRoundedRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10, 14);
+    };
+    drawNeon();
+    this.tweens.add({
+      targets: neon,
+      alpha: { from: 0.35, to: 0.95 },
+      duration: 1400,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
 
     const frame = this.add
       .rectangle(0, 0, w, h, 0x1c1710, 0.92)
@@ -392,18 +491,30 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    card.add([frame, label, sub, g, play]);
+    card.add([neon, frame, label, sub, g, play]);
     card.setSize(w, h);
     card.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains, false);
     if (card.input) card.input.cursor = 'pointer';
     card.on('pointerover', () => {
       frame.setStrokeStyle(3, 0xffd166, 0.95);
       this.tweens.killTweensOf(card);
+      this.tweens.killTweensOf(neon);
+      this.tweens.add({ targets: neon, alpha: 1, scale: 1.03, duration: 140 });
       this.tweens.add({ targets: card, scale: 1.03, duration: 140, ease: 'Sine.easeOut' });
     });
     card.on('pointerout', () => {
       frame.setStrokeStyle(3, 0xd8b36a, 0.8);
       this.tweens.killTweensOf(card);
+      this.tweens.killTweensOf(neon);
+      this.tweens.add({
+        targets: neon,
+        alpha: { from: 0.35, to: 0.95 },
+        scale: 1,
+        duration: 1400,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
       this.tweens.add({ targets: card, scale: 1, duration: 140, ease: 'Sine.easeOut' });
     });
     card.on('pointerdown', () => {
@@ -420,9 +531,8 @@ export class TitleScene extends Phaser.Scene {
     this.add.existing(card);
   }
 
-  /** Sun disc with triangular gear teeth, drawn centred on (0, 0). */
-  private drawSunGear(): Phaser.GameObjects.Graphics {
-    const g = this.add.graphics();
+  /** The 8 rotating gear teeth, drawn centred on (0, 0). */
+  private drawGearTeeth(g: Phaser.GameObjects.Graphics): void {
     g.fillStyle(0xffd166, 1);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -431,6 +541,10 @@ export class TitleScene extends Phaser.Scene {
       g.fillTriangle(10, -4, 18, 0, 10, 4);
       g.restore();
     }
+  }
+
+  /** The static sun disc + inner ring, drawn centred on (0, 0). */
+  private drawGearCore(g: Phaser.GameObjects.Graphics): void {
     g.fillStyle(0xffe9a8, 1);
     g.fillCircle(0, 0, 13);
     g.lineStyle(2, 0x8a6a35, 1);
@@ -439,7 +553,6 @@ export class TitleScene extends Phaser.Scene {
     g.strokeCircle(0, 0, 6);
     g.fillStyle(0xb8860b, 1);
     g.fillCircle(0, 0, 2.5);
-    return g;
   }
 
   /** Generic modal panel for Help / Credits. */
