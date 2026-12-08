@@ -101,8 +101,9 @@ export class PauseScene extends Phaser.Scene {
       .rectangle(GAME.WIDTH / 2, 432, 280, 1, 0xd8b36a, 0.4)
       .setDepth(DEPTH.overlay);
 
-    // Audio toggles — circular icon buttons in one row under Home.
-    const rowY = 468;
+    // Audio toggles — circular icon buttons in one row under Home,
+    // with a LOW/MEDIUM/HIGH volume cycler pill under each icon.
+    const rowY = 452;
     this.addAudioIcon(GAME.WIDTH / 2 - 64, rowY, 'music', 'Music', () => settings.music, () => {
       settings.toggleMusic();
       applyAudioSettings();
@@ -111,6 +112,8 @@ export class PauseScene extends Phaser.Scene {
       settings.toggleSfx();
       applyAudioSettings();
     });
+    this.addVolumeCycler(GAME.WIDTH / 2 - 64, rowY + 58, 'music');
+    this.addVolumeCycler(GAME.WIDTH / 2 + 64, rowY + 58, 'sfx');
 
     this.add
       .text(GAME.WIDTH / 2, GAME.HEIGHT - 18, 'ESC / P  resume      R  restart      Q  quit', {
@@ -214,6 +217,34 @@ export class PauseScene extends Phaser.Scene {
       this.tweens.killTweensOf(c);
       this.tweens.add({ targets: c, scale: 0.9, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
       onToggle();
+      refresh();
+      playSfx(this, 'click', { volume: 0.4 });
+    });
+  }
+
+  /** Small pill under an audio icon that cycles its volume level. */
+  private addVolumeCycler(x: number, y: number, kind: 'music' | 'sfx'): void {
+    const volume = kind === 'music' ? () => settings.musicVolume : () => settings.sfxVolume;
+    const box = this.add
+      .rectangle(x, y, 104, 20, 0x22304a, 0.9)
+      .setStrokeStyle(1, 0x9fb4cc, 0.5)
+      .setDepth(DEPTH.overlay)
+      .setInteractive({ useHandCursor: true });
+    const text = this.add
+      .text(x, y, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+    const refresh = () => text.setText(`VOL ${volume().toUpperCase()}`);
+    refresh();
+    box.on('pointerover', () => box.setFillStyle(0x2e3d55));
+    box.on('pointerout', () => box.setFillStyle(0x22304a));
+    box.on('pointerdown', () => {
+      settings.cycleVolume(kind === 'music' ? 'musicVolume' : 'sfxVolume');
+      applyAudioSettings();
       refresh();
       playSfx(this, 'click', { volume: 0.4 });
     });

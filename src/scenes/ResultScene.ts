@@ -204,7 +204,9 @@ export class ResultScene extends Phaser.Scene {
     } else {
       mkBtn(412, complete ? 'Back to level select' : 'Try again', {
         primary: !complete,
-        onClick: () => this.transition(complete ? this.toSelect : this.retry),
+        // Arrow wrappers required — bare `this.retry`/`this.toSelect` lose
+        // their receiver when transition() invokes the action later.
+        onClick: () => this.transition(complete ? () => this.toSelect() : () => this.retry()),
       });
       mkBtn(472, 'Level select', { onClick: () => this.transition(() => this.toSelect()) });
       if (!complete) this.pulseButton(412);

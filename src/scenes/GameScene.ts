@@ -275,6 +275,7 @@ export class GameScene extends Phaser.Scene {
       player.bounce();
       playSfx(this, 'stomp');
       gameState.addScore(enemy.points);
+      this.spawnScorePopup(enemy.x, enemy.y - 14, `+${enemy.points}`);
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
       return;
