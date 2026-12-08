@@ -178,12 +178,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   private bindKeys(): void {
-    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-P', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-R', () => {
+    const once = (event: string, action: () => void) => {
+      this.input.keyboard?.on(event, (e: KeyboardEvent) => {
+        if (e?.repeat) return;
+        action();
+      });
+    };
+    once('keydown-ESC', () => this.pauseGame());
+    once('keydown-P', () => this.pauseGame());
+    once('keydown-R', () => {
       if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
     });
-    this.input.keyboard?.on('keydown-BACKTICK', () => {
+    once('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
     });

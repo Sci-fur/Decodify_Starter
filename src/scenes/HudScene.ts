@@ -3,7 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
-import { gameState } from '@/systems/GameState';
+import { gameState, STARTING_LIVES } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
 
 /**
@@ -116,7 +116,7 @@ export class HudScene extends Phaser.Scene {
     this.coinsText.setText(`${gameState.coins}`);
     this.scoreText.setText(`SCORE ${gameState.score}`);
     const filled = '♥'.repeat(gameState.lives);
-    const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
+    const empty = '♡'.repeat(Math.max(0, STARTING_LIVES - gameState.lives));
     this.livesText.setText(filled + empty);
   }
 

@@ -76,16 +76,23 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.select(0);
 
-    this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
-    this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
-    this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
-    this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
-    this.input.keyboard?.on('keydown-U', () => {
+    const once = (event: string, action: () => void) => {
+      this.input.keyboard?.on(event, (e: KeyboardEvent) => {
+        if (e?.repeat) return;
+        action();
+      });
+    };
+    once('keydown-LEFT', () => this.move(-1));
+    once('keydown-RIGHT', () => this.move(1));
+    once('keydown-ENTER', () => this.startSelected());
+    once('keydown-SPACE', () => this.startSelected());
+    once('keydown-U', () => {
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
       this.scene.restart();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
+    once('keydown-ESC', () => this.scene.start(SCENES.TITLE));
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (event.repeat) return;
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
       const index = Number(match[1]) - 1;

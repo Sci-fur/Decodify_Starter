@@ -1,5 +1,8 @@
 import { bus } from '@/core/EventBus';
 
+/** Lives a run starts with. Shared with the HUD's heart display. */
+export const STARTING_LIVES = 3;
+
 /**
  * Run state that must survive a scene restart: lives, coins, score.
  *
@@ -7,7 +10,7 @@ import { bus } from '@/core/EventBus';
  * retry) should not wipe the run.
  */
 class GameState {
-  lives = 3;
+  lives = STARTING_LIVES;
   /** Coins collected across the whole run (shown in the HUD). */
   coins = 0;
   score = 0;
@@ -16,7 +19,7 @@ class GameState {
   currentLevelId = '';
 
   startRun(levelId: string): void {
-    this.lives = 3;
+    this.lives = STARTING_LIVES;
     this.coins = 0;
     this.score = 0;
     this.startLevel(levelId);
@@ -48,7 +51,7 @@ class GameState {
   }
 
   reset(): void {
-    this.lives = 3;
+    this.lives = STARTING_LIVES;
     this.coins = 0;
     this.score = 0;
     this.levelCoins = 0;

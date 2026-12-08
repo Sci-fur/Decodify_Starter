@@ -15,7 +15,11 @@ export class ResultScene extends Phaser.Scene {
     super(SCENES.RESULT);
   }
 
-  create(data: RunResult): void {
+  create(data?: RunResult): void {
+    if (!data || typeof data.levelId !== 'string') {
+      this.scene.start(SCENES.LEVEL_SELECT);
+      return;
+    }
     this.result = data;
     const complete = data.outcome === 'complete';
     const level = getLevel(data.levelId);
@@ -109,12 +113,18 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    this.input.keyboard?.on('keydown-ENTER', () => {
+    const once = (event: string, action: () => void) => {
+      this.input.keyboard?.on(event, (e: KeyboardEvent) => {
+        if (e?.repeat) return;
+        action();
+      });
+    };
+    once('keydown-ENTER', () => {
       if (complete && next) this.startNext(next.id);
       else this.toSelect();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
-    this.input.keyboard?.on('keydown-R', () => this.retry());
+    once('keydown-ESC', () => this.toSelect());
+    once('keydown-R', () => this.retry());
   }
 
   private startNext(levelId: string): void {

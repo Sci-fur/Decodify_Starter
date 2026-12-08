@@ -49,10 +49,16 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    this.input.keyboard?.on('keydown-ESC', () => this.resume());
-    this.input.keyboard?.on('keydown-P', () => this.resume());
-    this.input.keyboard?.on('keydown-R', () => this.restart());
-    this.input.keyboard?.on('keydown-Q', () => this.quit());
+    const once = (event: string, action: () => void) => {
+      this.input.keyboard?.on(event, (e: KeyboardEvent) => {
+        if (e?.repeat) return;
+        action();
+      });
+    };
+    once('keydown-ESC', () => this.resume());
+    once('keydown-P', () => this.resume());
+    once('keydown-R', () => this.restart());
+    once('keydown-Q', () => this.quit());
   }
 
   private resume(): void {

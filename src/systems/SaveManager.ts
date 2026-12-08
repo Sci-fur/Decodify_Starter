@@ -26,6 +26,20 @@ function defaultSave(): SaveData {
   return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {} };
 }
 
+/** Keep only well-formed best entries; drop anything else a bad save produced. */
+function sanitizeBest(raw: unknown): Record<string, BestEntry> {
+  const out: Record<string, BestEntry> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object') continue;
+    const entry = value as Record<string, unknown>;
+    if (typeof entry.coins === 'number' && typeof entry.score === 'number') {
+      out[key] = { coins: entry.coins, score: entry.score };
+    }
+  }
+  return out;
+}
+
 function detectStorage(): StorageLike | null {
   try {
     if (typeof window === 'undefined') return null;
@@ -68,7 +82,7 @@ export class SaveManager {
         Array.isArray(raw.unlocked) && raw.unlocked.length > 0
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
-      best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      best: sanitizeBest(raw.best),
     };
   }
 
