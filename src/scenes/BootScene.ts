@@ -79,6 +79,8 @@ export class PreloadScene extends Phaser.Scene {
 export class TitleScene extends Phaser.Scene {
   private resetArmed = false;
   private footer!: Phaser.GameObjects.Text;
+  private menu: Array<{ button: Button; action: () => void }> = [];
+  private menuIndex = 0;
 
   constructor() {
     super(SCENES.TITLE);
@@ -113,36 +115,26 @@ export class TitleScene extends Phaser.Scene {
 
     // --- vertical menu (left) --------------------------------------------
     const menuX = 190;
-    new Button(this, menuX, 218, 'Play', {
-      width: 220,
-      primary: true,
-      onClick: () => this.play(),
-    });
-    new Button(this, menuX, 278, 'Journey', {
-      width: 220,
-      onClick: () => this.play(),
-    });
-    new Button(this, menuX, 338, 'Help', {
-      width: 220,
-      onClick: () =>
-        this.showPanel('HOW TO PLAY', [
-          'A / D or arrows — move',
-          'SPACE — jump (hold for higher)',
-          'SHIFT / X — dash',
-          'Walk into NPCs to talk',
-          'Stomp enemies, grab coins, reach the flag',
-        ]),
-    });
-    new Button(this, menuX, 398, 'Credits', {
-      width: 220,
-      onClick: () =>
-        this.showPanel('CREDITS', [
-          'Decodify — Decode December hackathon build',
-          'Engine: Phaser 3 + TypeScript + Vite',
-          'Art: generated in code (src/core/textures.ts)',
-          'Built on the Decodify starter kit',
-        ]),
-    });
+    this.addMenuButton(menuX, 218, 'Play', true, () => this.play());
+    this.addMenuButton(menuX, 278, 'Journey', false, () => this.play());
+    this.addMenuButton(menuX, 338, 'Help', false, () =>
+      this.showPanel('HOW TO PLAY', [
+        'A / D or arrows — move',
+        'SPACE — jump (hold for higher)',
+        'SHIFT / X — dash',
+        'Walk into NPCs to talk',
+        'Stomp enemies, grab coins, reach the flag',
+      ]),
+    );
+    this.addMenuButton(menuX, 398, 'Credits', false, () =>
+      this.showPanel('CREDITS', [
+        'Decodify — Decode December hackathon build',
+        'Engine: Phaser 3 + TypeScript + Vite',
+        'Art: generated in code (src/core/textures.ts)',
+        'Built on the Decodify starter kit',
+      ]),
+    );
+    this.refreshMenuSelection();
 
     // --- journey card with mini map (right) -------------------------------
     this.buildJourneyCard();
@@ -171,10 +163,52 @@ export class TitleScene extends Phaser.Scene {
         action();
       });
     };
-    once('keydown-ENTER', () => this.play());
-    once('keydown-SPACE', () => this.play());
-    this.input.once('pointerdown', () => this.play());
+    once('keydown-ENTER', () => this.activateMenu());
+    once('keydown-SPACE', () => this.activateMenu());
+    once('keydown-UP', () => this.moveMenu(-1));
+    once('keydown-DOWN', () => this.moveMenu(1));
     once('keydown-R', () => this.resetProgress());
+  }
+
+  /** Register a menu entry: mouse-clickable and keyboard-selectable. */
+  private addMenuButton(
+    x: number,
+    y: number,
+    label: string,
+    primary: boolean,
+    action: () => void,
+  ): void {
+    const index = this.menu.length;
+    const button = new Button(this, x, y, label, {
+      width: 220,
+      primary,
+      onClick: () => {
+        this.menuIndex = index;
+        this.refreshMenuSelection();
+        action();
+      },
+    });
+    button.on('pointerover', () => {
+      if (this.menuIndex !== index) {
+        this.menuIndex = index;
+        this.refreshMenuSelection();
+      }
+    });
+    this.menu.push({ button, action });
+  }
+
+  private moveMenu(delta: number): void {
+    if (this.menu.length === 0) return;
+    this.menuIndex = (this.menuIndex + delta + this.menu.length) % this.menu.length;
+    this.refreshMenuSelection();
+  }
+
+  private activateMenu(): void {
+    this.menu[this.menuIndex]?.action();
+  }
+
+  private refreshMenuSelection(): void {
+    this.menu.forEach((entry, i) => entry.button.setSelected(i === this.menuIndex));
   }
 
   /** A parchment card with a stylised world map. Click → level select. */
