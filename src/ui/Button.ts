@@ -17,6 +17,7 @@ export class Button extends Phaser.GameObjects.Container {
   private labelText: Phaser.GameObjects.Text;
   private normal: number;
   private hover: number;
+  private selected = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, label: string, options: ButtonOptions) {
     super(scene, x, y);
@@ -41,10 +42,26 @@ export class Button extends Phaser.GameObjects.Container {
     this.setSize(width, height);
     this.setInteractive({ useHandCursor: true });
 
-    this.on('pointerover', () => this.bg.setFillStyle(this.hover));
-    this.on('pointerout', () => this.bg.setFillStyle(this.normal));
+    this.on('pointerover', () => {
+      this.bg.setFillStyle(this.hover);
+      this.scene.tweens.killTweensOf(this);
+      this.scene.tweens.add({ targets: this, scale: 1.04, duration: 120, ease: 'Sine.easeOut' });
+    });
+    this.on('pointerout', () => {
+      this.bg.setFillStyle(this.selected ? this.hover : this.normal);
+      this.scene.tweens.killTweensOf(this);
+      this.scene.tweens.add({ targets: this, scale: 1, duration: 120, ease: 'Sine.easeOut' });
+    });
     this.on('pointerdown', () => {
       this.bg.setFillStyle(this.normal);
+      this.scene.tweens.killTweensOf(this);
+      this.scene.tweens.add({
+        targets: this,
+        scale: 0.92,
+        duration: 70,
+        yoyo: true,
+        ease: 'Quad.easeOut',
+      });
       options.onClick();
     });
 
@@ -52,6 +69,7 @@ export class Button extends Phaser.GameObjects.Container {
   }
 
   setSelected(selected: boolean): void {
+    this.selected = selected;
     this.bg.setFillStyle(selected ? this.hover : this.normal);
     this.bg.setStrokeStyle(selected ? 3 : 2, 0xffffff, selected ? 0.55 : 0.18);
   }

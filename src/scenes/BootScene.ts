@@ -287,9 +287,27 @@ export class TitleScene extends Phaser.Scene {
     card.add([frame, label, sub, g, play]);
     card.setSize(w, h);
     card.setInteractive({ useHandCursor: true });
-    card.on('pointerover', () => frame.setStrokeStyle(3, 0xffd166, 0.95));
-    card.on('pointerout', () => frame.setStrokeStyle(3, 0xd8b36a, 0.8));
-    card.on('pointerdown', () => this.play());
+    card.on('pointerover', () => {
+      frame.setStrokeStyle(3, 0xffd166, 0.95);
+      this.tweens.killTweensOf(card);
+      this.tweens.add({ targets: card, scale: 1.03, duration: 140, ease: 'Sine.easeOut' });
+    });
+    card.on('pointerout', () => {
+      frame.setStrokeStyle(3, 0xd8b36a, 0.8);
+      this.tweens.killTweensOf(card);
+      this.tweens.add({ targets: card, scale: 1, duration: 140, ease: 'Sine.easeOut' });
+    });
+    card.on('pointerdown', () => {
+      this.tweens.killTweensOf(card);
+      this.tweens.add({
+        targets: card,
+        scale: 0.95,
+        duration: 70,
+        yoyo: true,
+        ease: 'Quad.easeOut',
+        onComplete: () => this.play(),
+      });
+    });
     this.add.existing(card);
   }
 
