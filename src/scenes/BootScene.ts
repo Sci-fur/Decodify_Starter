@@ -7,6 +7,7 @@ import { createBackground } from '@/core/background';
 import { createGameTextures, TEX } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { WORLDS } from '@/levels/worlds';
+import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { settings } from '@/systems/Settings';
 import { Button } from '@/ui/Button';
@@ -228,12 +229,30 @@ export class TitleScene extends Phaser.Scene {
     this.menu.forEach((entry, i) => entry.button.setSelected(i === this.menuIndex));
   }
 
-  /** A parchment card with a stylised world map. Click → level select. */
+  /** Organic blob outline — wobbled ellipse, same trick as the world map. */
+  private blobPoints(
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    seed: number,
+    wobble = 0.14,
+  ): { x: number; y: number }[] {
+    const pts: { x: number; y: number }[] = [];
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      const r = 1 + wobble * Math.sin(a * 3 + seed) + wobble * 0.5 * Math.sin(a * 5 + seed * 2.3);
+      pts.push({ x: cx + Math.cos(a) * rx * r, y: cy + Math.sin(a) * ry * r });
+    }
+    return pts;
+  }
+
+  /** A parchment card with a miniature of the island world map. Click → level select. */
   private buildJourneyCard(): void {
     const x = 620;
     const y = 300;
     const w = 340;
-    const h = 250;
+    const h = 270;
 
     const card = this.add.container(x, y);
 
@@ -242,7 +261,7 @@ export class TitleScene extends Phaser.Scene {
       .setStrokeStyle(3, 0xd8b36a, 0.8);
 
     const label = this.add
-      .text(0, -h / 2 + 20, 'JOURNEY', {
+      .text(0, -h / 2 + 22, 'JOURNEY', {
         fontFamily: GAME.FONT,
         fontSize: '22px',
         fontStyle: 'bold',
@@ -251,49 +270,113 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const sub = this.add
-      .text(0, -h / 2 + 46, 'Select your map', {
+      .text(0, -h / 2 + 48, 'Select your map', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9b48a',
       })
       .setOrigin(0.5);
 
-    // Mini map: terrain field, zone blobs, dotted path, level dots.
+    // Mini map: sea, one blob island per world, pins, dotted path — a scaled
+    // down version of LevelSelectScene's island chart.
     const g = this.add.graphics();
-    g.fillStyle(0x3d5a33, 1);
-    g.fillRoundedRect(-w / 2 + 18, -h / 2 + 62, w - 36, h - 96, 10);
-    g.fillStyle(0x527a44, 0.8);
-    g.fillCircle(-70, 20, 46);
-    g.fillCircle(60, -18, 38);
-    g.fillCircle(96, 34, 30);
+    const seaX = -w / 2 + 16;
+    const seaY = -h / 2 + 66;
+    const seaW = w - 32;
+    const seaH = h - 66 - 76;
+    const zoneColors = [0x3f6b35, 0x4a3a6b, 0x6b4a2f, 0x2f4a6b];
+    const worldCount = WORLDS.length;
+    const islandY = seaY + seaH / 2;
 
-    const dots = WORLDS.flatMap((world) => world.levels);
-    const px = (i: number) => -w / 2 + 46 + (i * (w - 92)) / Math.max(1, dots.length - 1);
-    const py = (i: number) => [14, -16, 22, -6][i % 4] ?? 0;
+    // Sea + wave glints.
+    g.fillStyle(0x14324e, 1);
+    g.fillRect(seaX, seaY, seaW, seaH);
+    for (let i = 0; i < 14; i++) {
+      g.fillStyle(0x9fd0e8, 0.2);
+      g.fillCircle(seaX + 14 + ((i * 67) % (seaW - 28)), seaY + 10 + ((i * 41) % (seaH - 20)), 1.8);
+    }
 
-    // Dotted dirt path linking the landmarks.
-    for (let i = 0; i < dots.length - 1; i++) {
-      const x0 = px(i);
-      const y0 = py(i);
-      const x1 = px(i + 1);
-      const y1 = py(i + 1);
-      for (let s = 0; s <= 9; s++) {
-        const t = s / 9;
+    // Flatten levels across worlds for the dotted journey path.
+    const pins: { x: number; y: number; level: (typeof WORLDS)[number]['levels'][number]; worldIndex: number }[] = [];
+    WORLDS.forEach((world, wi) => {
+      const cx = worldCount === 1 ? 0 : -104 + (wi * 208) / Math.max(1, worldCount - 1);
+      const rx = worldCount === 1 ? 118 : 96;
+      const ry = 56;
+      const seed = wi * 7.3 + 1.7;
+      const color = zoneColors[wi % zoneColors.length];
+
+      // Sand rim + grass island + coastline, same recipe as the big map.
+      g.fillStyle(0xe3c286, 1);
+      g.fillPoints(this.blobPoints(cx, islandY, rx + 10, ry + 10, seed), true);
+      g.fillStyle(color, 1);
+      g.fillPoints(this.blobPoints(cx, islandY, rx, ry, seed), true);
+      g.lineStyle(1.5, 0xb98d4f, 0.6);
+      g.strokePoints(this.blobPoints(cx, islandY, rx + 5, ry + 5, seed), true);
+
+      // A couple of tiny trees for flavour.
+      for (let k = 0; k < 4; k++) {
+        const tx = cx - rx * 0.55 + k * rx * 0.36;
+        const ty = islandY - ry * 0.35 + ((k * 23 + wi * 7) % 14);
+        g.fillStyle(0x6b4a2f, 1);
+        g.fillRect(tx - 1.5, ty - 3, 3, 6);
+        g.fillStyle(0x2f6b33, 1);
+        g.fillCircle(tx, ty - 7, 5);
+      }
+
+      // Level pins along a winding line on the island.
+      const n = world.levels.length;
+      world.levels.forEach((level, i) => {
+        const t = n === 1 ? 0.5 : i / (n - 1);
+        pins.push({
+          x: cx - rx * 0.72 + t * rx * 1.44 + Math.sin(i * 1.7 + wi) * 6,
+          y: islandY + Math.sin(i * 2.1 + wi * 0.8) * 20,
+          level,
+          worldIndex: wi,
+        });
+      });
+    });
+
+    // Dotted dirt path linking the pins in journey order.
+    for (let i = 0; i < pins.length - 1; i++) {
+      const a = pins[i];
+      const b = pins[i + 1];
+      for (let s = 0; s <= 8; s++) {
+        const t = s / 8;
         g.fillStyle(0xf0e2b8, 0.9);
-        g.fillCircle(x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * 8, y0 + (y1 - y0) * t, 2);
+        g.fillCircle(a.x + (b.x - a.x) * t + Math.sin(t * Math.PI) * 5, a.y + (b.y - a.y) * t, 1.6);
       }
     }
 
-    dots.forEach((level, i) => {
-      const unlocked = save.isUnlocked(level.id);
-      g.fillStyle(unlocked ? 0xffd166 : 0x5a6472, 1);
-      g.fillCircle(px(i), py(i), unlocked ? 7 : 6);
-      g.lineStyle(2, 0x241a12, 0.7);
-      g.strokeCircle(px(i), py(i), unlocked ? 7 : 6);
+    // Pins: gold = unlocked, grey = locked (with a puff of fog).
+    pins.forEach((pin) => {
+      const unlocked = save.isUnlocked(pin.level.id);
+      if (!unlocked) {
+        g.fillStyle(0xb9c6dd, 0.5);
+        g.fillEllipse(pin.x, pin.y - 2, 22, 14);
+      }
+      g.fillStyle(unlocked ? 0xffd166 : 0x8b93a3, 1);
+      g.fillCircle(pin.x, pin.y, unlocked ? 5.5 : 5);
+      g.lineStyle(1.5, 0x241a12, 0.8);
+      g.strokeCircle(pin.x, pin.y, unlocked ? 5.5 : 5);
+    });
+
+    // Marker on the level the player is currently on.
+    const current = pins.find((pin) => pin.level.id === gameState.currentLevelId);
+    if (current) {
+      g.lineStyle(2, 0x7ef2d0, 0.95);
+      g.strokeCircle(current.x, current.y, 9);
+    }
+
+    // Fog over islands with nothing unlocked yet.
+    WORLDS.forEach((world, wi) => {
+      if (world.levels.some((l) => save.isUnlocked(l.id))) return;
+      const cx = worldCount === 1 ? 0 : -104 + (wi * 208) / Math.max(1, worldCount - 1);
+      g.fillStyle(0x9aa8c0, 0.4);
+      g.fillPoints(this.blobPoints(cx, islandY, worldCount === 1 ? 118 : 96, 56, wi * 7.3 + 1.7), true);
     });
 
     const play = this.add
-      .text(0, h / 2 - 34, 'Open the map  →', {
+      .text(0, h / 2 - 32, 'Open the map  →', {
         fontFamily: GAME.FONT,
         fontSize: '15px',
         fontStyle: 'bold',
@@ -303,7 +386,7 @@ export class TitleScene extends Phaser.Scene {
 
     card.add([frame, label, sub, g, play]);
     card.setSize(w, h);
-    card.setInteractive(new Phaser.Geom.Rectangle(-w / 2, -h / 2, w, h), Phaser.Geom.Rectangle.Contains, false);
+    card.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains, false);
     if (card.input) card.input.cursor = 'pointer';
     card.on('pointerover', () => {
       frame.setStrokeStyle(3, 0xffd166, 0.95);

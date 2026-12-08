@@ -42,9 +42,10 @@ export class Button extends Phaser.GameObjects.Container {
     this.add([this.bg, this.labelText]);
     this.setSize(width, height);
     // Explicit hit area: Containers don't always infer one, and a missing
-    // hitAreaCallback crashes Phaser's input manager.
+    // hitAreaCallback crashes Phaser's input manager. The rect is in local
+    // space where (0,0) is the top-left — Phaser adds displayOrigin itself.
     this.setInteractive(
-      new Phaser.Geom.Rectangle(-width / 2, -height / 2, width, height),
+      new Phaser.Geom.Rectangle(0, 0, width, height),
       Phaser.Geom.Rectangle.Contains,
       false,
     );
