@@ -235,6 +235,33 @@ export class GameScene extends Phaser.Scene {
     gameState.addCoin();
     playSfx(this, 'coin', { detune: Math.random() * 160 - 80 });
     this.burst(coin.x, coin.y, 0xffd166, 6);
+    this.spawnScorePopup(coin.x, coin.y - 10, '+10');
+  }
+
+  /** Floating "+N" that pops, drifts up and fades — gone in ~0.8 s. */
+  private spawnScorePopup(x: number, y: number, text: string): void {
+    const popup = this.add
+      .text(x, y, text, {
+        fontFamily: GAME.FONT,
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+        stroke: '#1b2430',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud + 5)
+      .setScale(0.4);
+
+    this.tweens.add({
+      targets: popup,
+      scale: 1.15,
+      y: y - 44,
+      alpha: 0,
+      duration: 800,
+      ease: 'Cubic.easeOut',
+      onComplete: () => popup.destroy(),
+    });
   }
 
   private handleEnemy(enemy: Enemy): void {
