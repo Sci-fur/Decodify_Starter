@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
-import { resolveTheme } from '@/config/theme';
+import { environmentTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
 import { createGameTextures, TEX } from '@/core/textures';
@@ -87,7 +87,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    const theme = environmentTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;

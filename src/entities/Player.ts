@@ -38,6 +38,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCutDone = true;
   private invulnUntil = 0;
   private facing = 1;
+  private lastMoveAt = -10000;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -79,7 +80,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // --- horizontal movement -------------------------------------------
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const target = dir * TUNING.maxRun;
-    const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
+    // Skid: releasing direction at speed slides briefly on low friction.
+    if (dir !== 0) this.lastMoveAt = time;
+    const skidding =
+      onGround && dir === 0 && Math.abs(this.body.velocity.x) > 140 && time - this.lastMoveAt < TUNING.skidMs;
+    const accel = onGround
+      ? dir !== 0
+        ? TUNING.runAccel
+        : skidding
+          ? TUNING.skidDecel
+          : TUNING.runDecel
+      : TUNING.airAccel;
     this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
 
     if (dir !== 0) {

@@ -1,4 +1,5 @@
 import type { Theme, ThemeName } from '@/types';
+import { settings } from '@/systems/Settings';
 
 /**
  * Visual themes. A level picks one with `"theme": "cave"`.
@@ -41,4 +42,12 @@ export const THEMES: Record<ThemeName, Theme> = {
 export function resolveTheme(name?: string): Theme {
   if (name && name in THEMES) return THEMES[name as ThemeName];
   return THEMES.meadow;
+}
+
+/**
+ * Theme for the current environment setting: 'auto' uses the level's own
+ * theme, anything else forces that backdrop everywhere.
+ */
+export function environmentTheme(fallback?: string): Theme {
+  return resolveTheme(settings.environment === 'auto' ? fallback : settings.environment);
 }

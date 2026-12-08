@@ -12,7 +12,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
     super(scene, GAME.WIDTH / 2, GAME.HEIGHT / 2);
 
     const w = 380;
-    const h = 240;
+    const h = 300;
 
     const dim = scene.add
       .rectangle(-GAME.WIDTH / 2, -GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.66)
@@ -33,6 +33,28 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
     const music = this.makeToggle(scene, -w / 2 + 40, -40, 'Music', () => settings.music);
     const sfx = this.makeToggle(scene, -w / 2 + 40, 30, 'Sound FX', () => settings.sfx);
 
+    const envName = scene.add
+      .text(-w / 2 + 40, 100, 'Environment', {
+        fontFamily: GAME.FONT,
+        fontSize: '19px',
+        color: '#eaf3ff',
+      });
+    const envBox = scene.add
+      .rectangle(w / 2 - 30, 100, 110, 30, 0x22304a)
+      .setStrokeStyle(2, 0x9fb4cc, 0.5)
+      .setInteractive({ useHandCursor: true });
+    const envLabel = scene.add
+      .text(w / 2 - 30, 100, settings.environment.toUpperCase(), {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+    envBox.on('pointerdown', () => {
+      settings.cycleEnvironment();
+      envLabel.setText(settings.environment.toUpperCase());
+    });
+
     music.box.on('pointerdown', () => {
       settings.toggleMusic();
       music.refresh();
@@ -52,7 +74,7 @@ export class SettingsOverlay extends Phaser.GameObjects.Container {
       .setInteractive({ useHandCursor: true });
     closeBtn.on('pointerdown', () => this.close(onClose));
 
-    this.add([dim, panel, title, ...music.parts, ...sfx.parts, closeBtn]);
+    this.add([dim, panel, title, ...music.parts, ...sfx.parts, envName, envBox, envLabel, closeBtn]);
     this.setDepth(DEPTH.overlay + 10);
     scene.add.existing(this);
 

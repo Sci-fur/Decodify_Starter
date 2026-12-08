@@ -21,6 +21,10 @@ export const TUNING = {
   runAccel: 2400,
   /** Deceleration when no direction is held on the ground, px/s². */
   runDecel: 3000,
+  /** Low-friction slide after releasing movement at speed, px/s². */
+  skidDecel: 1100,
+  /** How long the skid slide lasts after input release, ms. */
+  skidMs: 160,
   /** Acceleration while airborne, px/s². Lower = floatier control. */
   airAccel: 1700,
   /** Top running speed, px/s. */
@@ -65,6 +69,8 @@ export const TUNING_META: Record<TuningKey, TuningMeta> = {
   maxFall: { label: 'max fall speed', step: 50, min: 200, max: 2000 },
   runAccel: { label: 'run accel', step: 100, min: 200, max: 6000 },
   runDecel: { label: 'run decel', step: 100, min: 200, max: 6000 },
+  skidDecel: { label: 'skid decel', step: 100, min: 100, max: 6000 },
+  skidMs: { label: 'skid time (ms)', step: 10, min: 0, max: 500 },
   airAccel: { label: 'air accel', step: 100, min: 200, max: 6000 },
   maxRun: { label: 'max run speed', step: 10, min: 60, max: 600 },
   jumpVelocity: {

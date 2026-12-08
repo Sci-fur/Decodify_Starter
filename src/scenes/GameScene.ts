@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
-import { resolveTheme } from '@/config/theme';
+import { environmentTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
@@ -51,6 +51,12 @@ export class GameScene extends Phaser.Scene {
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
+  /** NPC the player is currently touching (set by the overlap each step). */
+  private npcTouching: Npc | null = null;
+  /** NPC whose dialogue box is open, if any. */
+  private activeNpc: Npc | null = null;
+  private dialogueIndex = 0;
+  private dialogueBox?: Phaser.GameObjects.Container;
 
   constructor() {
     super(SCENES.GAME);
@@ -73,7 +79,7 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.world.gravity.y = TUNING.gravity;
 
-    const theme = resolveTheme(def.theme);
+    const theme = environmentTheme(def.theme);
     createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
 
     this.groups = {
@@ -126,6 +132,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.carryRiders();
+    this.updateDialogue();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
   }
@@ -167,7 +174,8 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
-      (object as Npc).talk(this.time.now);
+      this.npcTouching = object as Npc;
+      if (this.activeNpc !== this.npcTouching) this.openDialogue(this.npcTouching);
     });
 
     if (this.level.goal) {
@@ -185,7 +193,16 @@ export class GameScene extends Phaser.Scene {
       });
     };
     once('keydown-ESC', () => this.pauseGame());
-    once('keydown-P', () => this.pauseGame());
+    once('keydown-P', () => {
+      if (this.activeNpc) this.dialogueNext();
+      else this.pauseGame();
+    });
+    once('keydown-A', () => {
+      if (this.activeNpc) this.dialoguePrev();
+    });
+    once('keydown-UP', () => {
+      if (this.activeNpc) this.closeDialogue();
+    });
     once('keydown-R', () => {
       if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
     });
@@ -230,6 +247,148 @@ export class GameScene extends Phaser.Scene {
     spring.trigger();
     player.springBounce();
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
+  }
+
+  /* ------------------------------------------------------------ dialogue */
+
+  private updateDialogue(): void {
+    const touching = this.npcTouching;
+    this.npcTouching = null;
+    if (this.activeNpc && touching !== this.activeNpc) this.closeDialogue();
+    if (this.finished || this.dying) this.closeDialogue();
+  }
+
+  private openDialogue(npc: Npc): void {
+    this.closeDialogue();
+    this.activeNpc = npc;
+    this.dialogueIndex = 0;
+
+    if (!this.dialogueBox) this.buildDialogueBox();
+    const box = this.dialogueBox!;
+    box.setVisible(true);
+    this.renderDialogueLine();
+    box.setY(GAME.HEIGHT + 140);
+    this.tweens.add({
+      targets: box,
+      y: GAME.HEIGHT - 96,
+      duration: 240,
+      ease: 'Back.easeOut',
+    });
+    this.cameras.main.shake(60, 0.0015);
+  }
+
+  private closeDialogue(): void {
+    this.activeNpc = null;
+    if (this.dialogueBox) {
+      this.dialogueBox.setVisible(false);
+      this.dialogueBox.setY(GAME.HEIGHT + 140);
+    }
+  }
+
+  private dialogueNext(): void {
+    if (!this.activeNpc) return;
+    this.dialogueIndex += 1;
+    if (this.dialogueIndex >= this.activeNpc.lineCount) {
+      this.closeDialogue();
+      return;
+    }
+    this.renderDialogueLine();
+  }
+
+  private dialoguePrev(): void {
+    if (!this.activeNpc) return;
+    this.dialogueIndex = Math.max(0, this.dialogueIndex - 1);
+    this.renderDialogueLine();
+  }
+
+  private renderDialogueLine(): void {
+    const npc = this.activeNpc;
+    if (!npc || !this.dialogueBox) return;
+    const nameText = this.dialogueBox.getByName('d-name') as Phaser.GameObjects.Text;
+    const lineText = this.dialogueBox.getByName('d-line') as Phaser.GameObjects.Text;
+    const counter = this.dialogueBox.getByName('d-counter') as Phaser.GameObjects.Text;
+    nameText.setText(npc.npcName.toUpperCase());
+    lineText.setText(npc.lineAt(this.dialogueIndex));
+    counter.setText(`${this.dialogueIndex + 1}/${npc.lineCount}`);
+    // Little pop on each line change.
+    this.tweens.killTweensOf(lineText);
+    lineText.setScale(0.85);
+    this.tweens.add({ targets: lineText, scale: 1, duration: 160, ease: 'Back.easeOut' });
+  }
+
+  private buildDialogueBox(): void {
+    const w = 620;
+    const h = 108;
+    const c = this.add.container(GAME.WIDTH / 2, GAME.HEIGHT - 96).setDepth(DEPTH.overlay - 5);
+
+    const panel = this.add
+      .rectangle(0, 0, w, h, 0x1c1710, 0.94)
+      .setStrokeStyle(2, 0xd8b36a, 0.85);
+
+    const nameText = this.add
+      .text(-w / 2 + 18, -h / 2 + 18, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setName('d-name');
+
+    const lineText = this.add
+      .text(-w / 2 + 18, -h / 2 + 44, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '17px',
+        color: '#f4ead2',
+        wordWrap: { width: w - 220 },
+      })
+      .setName('d-line');
+
+    const counter = this.add
+      .text(w / 2 - 18, -h / 2 + 18, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#9fb4cc',
+      })
+      .setOrigin(1, 0)
+      .setName('d-counter');
+
+    const hint = this.add
+      .text(-w / 2 + 18, h / 2 - 20, 'A  prev      P  next      ↑  skip', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#9fb4cc',
+      });
+
+    // On-screen buttons mirroring the keys.
+    const mkBtn = (bx: number, label: string, onClick: () => void) => {
+      const btn = this.add
+        .rectangle(bx, h / 2 - 34, 96, 30, 0x2b3442)
+        .setStrokeStyle(1, 0x9fb4cc, 0.5)
+        .setInteractive({ useHandCursor: true });
+      const txt = this.add
+        .text(bx, h / 2 - 34, label, {
+          fontFamily: GAME.MONO,
+          fontSize: '12px',
+          color: '#dbe7ff',
+        })
+        .setOrigin(0.5);
+      btn.on('pointerdown', onClick);
+      return [btn, txt];
+    };
+
+    c.add([
+      panel,
+      nameText,
+      lineText,
+      counter,
+      hint,
+      ...mkBtn(w / 2 - 160, '«  PREV', () => this.dialoguePrev()),
+      ...mkBtn(w / 2 - 52, 'NEXT  »', () => this.dialogueNext()),
+      ...mkBtn(w / 2 + 60, 'SKIP  ↑', () => this.closeDialogue()),
+    ]);
+    c.setVisible(false);
+    this.add.existing(c);
+    this.dialogueBox = c;
   }
 
   /* ------------------------------------------------------------- state */

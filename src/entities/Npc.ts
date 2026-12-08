@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME } from '@/config/game';
+import { DEPTH } from '@/config/game';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -11,19 +11,17 @@ export interface NpcOptions {
 }
 
 /**
- * A friendly NPC with a speech bubble.
+ * A friendly NPC with dialogue.
  *
- * This is the smallest possible "my own content" example: give it a name and
- * some lines in level JSON and it is alive. See docs/CHALLENGES.md.
+ * The GameScene owns the dialogue UI: touching the NPC opens the hint box,
+ * and the player pages through `lines` with the on-screen buttons or the
+ * A / P / ↑ keys. This class is just the character + its script.
  */
 export class Npc extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.StaticBody;
 
   readonly npcName: string;
   private lines: string[];
-  private lineIndex = 0;
-  private nextTalkAt = 0;
-  private bubble?: Phaser.GameObjects.Text;
   private label: Phaser.GameObjects.Text;
 
   constructor(scene: GameScene, x: number, y: number, options: NpcOptions) {
@@ -40,7 +38,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
     this.label = scene.add
       .text(x, y + 19, this.npcName, {
-        fontFamily: GAME.FONT,
+        fontFamily: 'ui-monospace, Menlo, monospace',
         fontSize: '11px',
         color: '#dbe7ff',
       })
@@ -49,8 +47,15 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
     this.once('destroy', () => {
       this.label.destroy();
-      this.bubble?.destroy();
     });
+  }
+
+  get lineCount(): number {
+    return this.lines.length;
+  }
+
+  lineAt(index: number): string {
+    return this.lines[((index % this.lines.length) + this.lines.length) % this.lines.length];
   }
 
   /**
@@ -62,57 +67,5 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   setLines(lines: string[]): void {
     if (lines.length === 0) return;
     this.lines = lines;
-    this.lineIndex = 0;
-  }
-
-  /** Show the next line. Ignored if the player is still reading. */
-  talk(time: number): void {
-    if (time < this.nextTalkAt) return;
-    this.nextTalkAt = time + 1200;
-
-    const line = this.lines[this.lineIndex % this.lines.length];
-    this.lineIndex += 1;
-    this.showBubble(line);
-  }
-
-  private showBubble(line: string): void {
-    this.bubble?.destroy();
-
-    const bubble = this.scene.add
-      .text(this.x, this.y - 24, line, {
-        fontFamily: GAME.FONT,
-        fontSize: '12px',
-        color: '#0d1117',
-        backgroundColor: '#f4f8ff',
-        padding: { x: 8, y: 6 },
-        align: 'center',
-        wordWrap: { width: 200 },
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(DEPTH.npcs + 1)
-      .setAlpha(0);
-
-    this.bubble = bubble;
-
-    this.scene.tweens.add({
-      targets: bubble,
-      alpha: 1,
-      y: bubble.y - 6,
-      duration: 140,
-      ease: 'Back.easeOut',
-    });
-
-    this.scene.time.delayedCall(3600, () => {
-      if (this.bubble !== bubble) return;
-      this.scene.tweens.add({
-        targets: bubble,
-        alpha: 0,
-        duration: 200,
-        onComplete: () => {
-          if (this.bubble === bubble) this.bubble = undefined;
-          bubble.destroy();
-        },
-      });
-    });
   }
 }
