@@ -11,6 +11,7 @@ import type { RunResult } from '@/types';
 /** End-of-level / game-over screen. */
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
+  private leaving = false;
 
   constructor() {
     super(SCENES.RESULT);
@@ -32,7 +33,10 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
+    this.buildBackdrop(complete);
+
     playSfx(this, complete ? 'win' : 'hurt', { volume: 0.6 });
+    if (!complete) this.cameras.main.shake(350, 0.006);
 
     const title = this.add
       .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
@@ -46,7 +50,14 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay)
       .setScale(0);
-    this.tweens.add({ targets: title, scale: 1, duration: 520, ease: 'Back.easeOut', delay: 80 });
+    this.tweens.add({
+      targets: title,
+      scale: 1,
+      // Game over hits harder: longer wind-up, bigger overshoot.
+      duration: complete ? 520 : 700,
+      ease: 'Back.easeOut',
+      delay: complete ? 80 : 150,
+    });
 
     this.add
       .text(GAME.WIDTH / 2, 172, level?.name ?? data.levelId, {
@@ -171,8 +182,8 @@ export class ResultScene extends Phaser.Scene {
     };
 
     if (complete && next) {
-      mkBtn(412, `Next: ${next.name}`, { primary: true, onClick: () => this.startNext(next.id) });
-      mkBtn(472, 'Retry this level', { onClick: () => this.retry() });
+      mkBtn(412, `Next: ${next.name}`, { primary: true, onClick: () => this.transition(() => this.startNext(next.id)) });
+      mkBtn(472, 'Retry this level', { onClick: () => this.transition(() => this.retry()) });
       // Pulsing halo behind Next to guide the player forward.
       const halo = this.add
         .ellipse(GAME.WIDTH / 2, 412, 300, 62, 0x2f9e6b, 0.22)
@@ -190,9 +201,10 @@ export class ResultScene extends Phaser.Scene {
     } else {
       mkBtn(412, complete ? 'Back to level select' : 'Try again', {
         primary: !complete,
-        onClick: () => (complete ? this.toSelect() : this.retry()),
+        onClick: () => this.transition(complete ? this.toSelect : this.retry),
       });
-      mkBtn(472, 'Level select', { onClick: () => this.toSelect() });
+      mkBtn(472, 'Level select', { onClick: () => this.transition(() => this.toSelect()) });
+      if (!complete) this.pulseButton(412);
     }
 
     this.add
@@ -214,11 +226,86 @@ export class ResultScene extends Phaser.Scene {
       });
     };
     once('keydown-ENTER', () => {
-      if (complete && next) this.startNext(next.id);
-      else this.toSelect();
+      if (complete && next) this.transition(() => this.startNext(next.id));
+      else this.transition(() => this.toSelect());
     });
-    once('keydown-ESC', () => this.toSelect());
-    once('keydown-R', () => this.retry());
+    once('keydown-ESC', () => this.transition(() => this.toSelect()));
+    once('keydown-R', () => this.transition(() => this.retry()));
+  }
+
+  /** Animated backdrop: drifting glow orbs + rising embers. */
+  private buildBackdrop(complete: boolean): void {
+    const tint = complete ? 0x7ef2d0 : 0xff8a5c;
+    const dim = complete ? 0x0d2b1f : 0x2b1210;
+
+    // Two large soft orbs drifting on slow sine paths.
+    for (let i = 0; i < 2; i++) {
+      const orb = this.add
+        .circle(GAME.WIDTH * (0.25 + i * 0.5), GAME.HEIGHT * 0.4, 190, tint, 0.05)
+        .setDepth(DEPTH.background + 1);
+      this.tweens.add({
+        targets: orb,
+        y: `+=${i === 0 ? 40 : -50}`,
+        x: `+=${i === 0 ? 60 : -70}`,
+        alpha: { from: 0.04, to: 0.09 },
+        duration: 3600 + i * 900,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+
+    // Rising embers.
+    const embers = this.add.particles(0, GAME.HEIGHT + 10, 'particle', {
+      x: { min: 0, max: GAME.WIDTH },
+      speedY: { min: -60, max: -140 },
+      speedX: { min: -20, max: 20 },
+      lifespan: 6000,
+      frequency: 350,
+      quantity: 1,
+      scale: { start: 1.4, end: 0 },
+      alpha: { start: 0.7, end: 0 },
+      tint: [tint, 0xffd166],
+    });
+    embers.setDepth(DEPTH.background + 2);
+
+    // Vignette-ish bottom shade for depth.
+    this.add
+      .rectangle(0, GAME.HEIGHT, GAME.WIDTH, 120, dim, 0.5)
+      .setOrigin(0, 1)
+      .setDepth(DEPTH.background + 3);
+  }
+
+  /** Pulsing halo behind a button to draw the eye. */
+  private pulseButton(y: number): void {
+    const halo = this.add
+      .ellipse(GAME.WIDTH / 2, y, 300, 62, 0x2f9e6b, 0.22)
+      .setDepth(DEPTH.overlay - 0.5)
+      .setAlpha(0);
+    this.tweens.add({
+      targets: halo,
+      alpha: { from: 0, to: 0.4 },
+      duration: 900,
+      delay: 1200,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
+
+  /** Zoom + fade out, then run the scene transition. */
+  private transition(action: () => void): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    playSfx(this, 'click', { volume: 0.5, detune: 200 });
+
+    const veil = this.add
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0)
+      .setOrigin(0)
+      .setDepth(DEPTH.overlay + 10);
+    this.tweens.add({ targets: veil, alpha: 1, duration: 220, ease: 'Quad.easeIn' });
+    this.cameras.main.zoomTo(1.08, 240, 'Sine.easeIn');
+    this.time.delayedCall(240, action);
   }
 
   private startNext(levelId: string): void {
